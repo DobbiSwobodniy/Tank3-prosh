@@ -3,14 +3,14 @@
 This branch imports the user's Library source package v5 into a GitHub device-tree layout.
 
 Target: Unihertz Tank 3 Pro / TANK_3 / MT6895 / Android 16.
-Build target: `twrp_TANK3-eng`, `vendorbootimage`.
+Build target: `twrp_TANK3 trunk_staging eng`, `vendorbootimage`.
 Recovery location: RECOVERY fragment inside Android vendor_boot v4. Kernel remains in stock boot.img.
 
 ## CI
 Open Actions → **Build TWRP 16 — Tank 3 Pro** → Run workflow.
 Expected artifact (if the external TWRP sync/build succeeds): `TANK3-TWRP-Android16-vendor_boot`.
 
-The workflow is a proposed build route and has not yet been executed. It verifies the stock vendor_boot SHA-256, builds TWRP from the TWRP-Test Android 16 manifest, then grafts only the RECOVERY ramdisk fragment into stock vendor_boot and validates that a TWRP executable exists.
+The workflow verifies the exact stock vendor_boot SHA-256, extracts and verifies the 335703-byte DTB, builds TWRP from the TWRP-Test Android 16 manifest, then grafts only the RECOVERY ramdisk fragment into stock vendor_boot and validates that a TWRP executable exists. Android 16 lunch syntax is used.
 
 ## Known blockers
 - No verified TWRP recovery binary/ramdisk was present in the Library archives; a real source build is needed.
