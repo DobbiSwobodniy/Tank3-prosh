@@ -114,3 +114,36 @@ partition should be formatted or migrated during recovery testing.
 - KeyMint and Gatekeeper are AIDL HAL services. The keymint service rc declares `vendor.keymint-4-0-trustkernel` in class `early_hal`; gatekeeper declares `vendor.gatekeeper` in class `hal`. The VINTF XML declares `IKeyMintDevice/default`, `IRemotelyProvisionedComponent/default`, and `IGatekeeper/default`.
 
 This means a safe recovery design cannot simply import the full stock rc: stock starts `teed` from `post-fs` before userdata mount, then depends on later crypto properties to prepare `/data/vendor/t6`. A recovery-specific staged start is required, with verified persistent mounts and kernel nodes first, and with no migration action. The AIDL manager, VINTF discovery, SELinux service contexts/policy, and ELF dependency closure must be verified before enabling KeyMint. Until these are present and tested, the current build must be treated as a bootability/porting milestone only, not a decrypt-capable recovery.
+
+
+## Recovery init integration added (staged, not yet runtime-validated)
+
+The device tree now packages `recovery/root/init.recovery.trustkernel.rc`
+and imports it from `init.recovery.mt6895.rc`. The recovery-specific
+services point to the exact stock NON-EEA vendor executables and deliberately
+omit the stock `migrate_tee_data` service.
+
+The staged trigger is:
+
+1. `setprop sys.twrp.trustkernel.prepare 1` mounts stock vendor and the
+   existing persist/protect_f/nvcfg partitions, prepares the TEE directories,
+   and starts `teed`.
+2. The KeyMint AIDL service is started only after `teed` publishes
+   `vendor.trustkernel.ready=true`.
+3. After the metadata mapping and /data have been mounted successfully,
+   `setprop sys.twrp.trustkernel.data_mounted 1` prepares
+   `/data/vendor/t6/{fs,app}` and publishes the stock TrustKernel fs-ready
+   property.
+4. Gatekeeper is optional and separately gated by
+   `setprop sys.twrp.trustkernel.gatekeeper 1`.
+
+This is a recovery-side service bootstrap, **not yet an end-to-end decrypt
+implementation**. The TWRP 16 `DecryptData()` path still needs a controlled
+hook to ensure the prepare trigger runs before
+`fscrypt_mount_metadata_encrypted()`, and the data-mounted trigger runs only
+after the mapping succeeds. The image must also be checked for AIDL service
+manager/VINTF/service-context compatibility and complete ELF dependency
+resolution. No runtime registration or decryption success is claimed.
+
+Never run `migrate_tee_data`, format metadata/userdata, or modify TEE
+persistent partitions during these tests.
