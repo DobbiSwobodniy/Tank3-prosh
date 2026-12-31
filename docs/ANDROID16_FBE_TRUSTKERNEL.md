@@ -46,10 +46,15 @@ Its modules.dep establishes at least:
 - `ufs-mediatek-mod.ko` itself depends on `rpmb.ko`, UFS debug and
   platform diagnostic modules.
 
-The TrustKernel modules are present in the stock PLATFORM fragment but are
-not listed in its stock modules.load file. Recovery must explicitly verify
-whether they are already loaded and load them in dependency order if needed.
-Do not assume the presence of the files means the driver is active.
+The stock PLATFORM fragment's modules.load file DOES list the relevant modules:
+`rpmb.ko`, `rpmb-mtk.ko`, `ufs-mediatek-mod.ko`, `ufs-mediatek-dbg.ko`,
+`tkcore_drv.ko` and `tkcore.ko`. The module list is therefore intended to load
+them in normal boot. However, this does not prove that the recovery init path
+actually executes that modules.load list. Because the fragment is preserved by
+the vendor_boot graft, recovery must verify `/proc/modules` and the device nodes
+at runtime before starting TrustKernel; it must not blindly insert duplicates.
+If manual loading is needed, resolve the `modules.dep` graph rather than relying
+on the textual order of `modules.load`.
 
 ## Recovery integration still required
 
