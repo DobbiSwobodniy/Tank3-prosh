@@ -44,7 +44,7 @@ jobs:
           BASE=https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor
           curl -fL --retry 5 --retry-all-errors "$BASE/boot.img" -o stock/boot.img
           curl -fL --retry 5 --retry-all-errors "$BASE/vendor_boot.img" -o stock/vendor_boot.img
-          echo "6523e513a40f9f392ce0a88bf8f95352fd78915421c6b401877690f7e8b760d3  stock/boot.img" | sha256sum -c -
+          echo "18afbcbe0a8fc44bac4369d67646b8f6778e0b2378ae5e934d82ac0d34e8f0ef  stock/boot.img" | sha256sum -c -
           echo "06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img" | sha256sum -c -
           python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img
       - name: Sync TWRP 16 source
