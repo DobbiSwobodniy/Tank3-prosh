@@ -31,7 +31,7 @@ echo "9cda1f14e2285099852bc8e855a331ec1de04cd7deccdb68824ef07d616a9850  $WORK/st
 cp "$WORK/stock/unpacked/dtb" device/oblue/TANK3/prebuilt/dtb.img
 export ALLOW_MISSING_DEPENDENCIES=true BUILD_BROKEN_DUP_RULES=true LC_ALL=C
 source build/envsetup.sh
-lunch twrp_TANK3 bp2a eng
+lunch twrp_TANK3-bp2a-eng
 [[ "$TARGET_PRODUCT" == "twrp_TANK3" ]]
 mka vendorbootimage -j"$JOBS" 2>&1 | tee "$WORK/build.log"
 BUILT="$WORK/twrp/out/target/product/TANK3/vendor_boot.img"
