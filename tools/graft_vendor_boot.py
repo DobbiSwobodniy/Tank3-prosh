@@ -65,8 +65,8 @@ def cpio_names(path):
     return names
 
 def require_twrp(path,label):
-    names=cpio_names(path); hits=names & {"system/bin/twrp","sbin/twrp","bin/twrp"}
-    if not hits: raise RuntimeError(f"{label}: no TWRP executable in recovery CPIO")
+    names=cpio_names(path); hits=names & {"sbin/recovery","system/bin/recovery","system/bin/twrp","sbin/twrp","bin/twrp"}
+    if not hits: raise RuntimeError(f"{label}: no TWRP recovery executable (/sbin/recovery) in recovery CPIO")
     print(f"{label}: TWRP executable found: {sorted(hits)[0]}")
 
 def header(path):
