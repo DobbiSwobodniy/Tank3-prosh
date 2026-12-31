@@ -39,11 +39,11 @@ def cpio_entries(raw):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--boot",required=True); p.add_argument("--vendor-boot",required=True)
+    p.add_argument("--boot"); p.add_argument("--vendor-boot",required=True)
     p.add_argument("--partition-size",type=int,default=67108864); a=p.parse_args()
-    boot=Path(a.boot).read_bytes(); vb=Path(a.vendor_boot).read_bytes()
-    print("boot SHA256:",sha(a.boot)); print("vendor_boot SHA256:",sha(a.vendor_boot))
-    if boot[:8]!=b"ANDROID!" or struct.unpack_from("<I",boot,40)[0]!=4: raise SystemExit("FAIL: boot header is not v4")
+    boot=Path(a.boot).read_bytes() if a.boot else None; vb=Path(a.vendor_boot).read_bytes()
+    if boot is not None: print("boot SHA256:",sha(a.boot))\n    else: print("boot.img not supplied; kernel pairing remains unverified")\n    print("vendor_boot SHA256:",sha(a.vendor_boot))
+    if boot is not None and (boot[:8]!=b"ANDROID!" or struct.unpack_from("<I",boot,40)[0]!=4): raise SystemExit("FAIL: boot header is not v4")
     if len(vb)>a.partition_size or vb[:8]!=b"VNDRBOOT": raise SystemExit("FAIL: vendor_boot magic/size")
     ver,page=struct.unpack_from("<II",vb,8)
     if (ver,page)!=(4,4096): raise SystemExit("FAIL: expected vendor_boot v4 / page 4096")
