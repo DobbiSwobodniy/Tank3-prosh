@@ -68,7 +68,6 @@ def main() -> None:
           if (!data->DecryptFbeDe()) {
 '''
     data_patch = '''        if (data->Mount(false)) {
-#ifdef TW_INCLUDE_FBE
           // The metadata mapping is mounted. Prepare TrustKernel's per-user
           // filesystem state before asking KeyMint to unwrap DE keys.
           android::base::SetProperty("sys.twrp.trustkernel.data_mounted", "1");
@@ -81,7 +80,6 @@ def main() -> None:
             LOGERR("Tank3: TrustKernel filesystem state is not ready; refusing DE decrypt\\n");
             return;
           }
-#endif
           if (!data->DecryptFbeDe()) {
 '''
     if body.count(data_anchor) != 1:
