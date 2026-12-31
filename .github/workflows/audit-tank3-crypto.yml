@@ -52,39 +52,62 @@ jobs:
             echo '=== Relevant init and VINTF references ==='
             grep -RInaE 'keymaster|keymint|gatekeeper|trustkernel|trustonic|kmsetkey|metadata_encryption|fscrypt|vold' stock/vendor_extract/etc stock/vendor_extract/bin stock/vendor_extract/vendor 2>/dev/null | head -n 1000 || true
           } >> crypto-audit.txt
-          # Preserve the exact Tank 3 Pro TrustKernel payload and service policy.
+          # EROFS vendor_a is already rooted at /vendor: paths are bin/, lib64/, etc/.
+          # Keep the real payload, init policy, VINTF and SELinux context files for analysis.
           mkdir -p trustkernel-payload
           for p in \
-            vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel \
-            vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel \
-            vendor/bin/teed vendor/bin/tlcrpmb_gp vendor/bin/migrate_tee_data \
-            vendor/lib64/libkeymint.so vendor/lib64/libgatekeeper.so \
-            vendor/lib64/libkmsetkey.so vendor/lib64/libTEECommon.so \
-            vendor/lib64/libteec.so vendor/lib64/libkeymaster_messages.so \
-            vendor/lib64/libkeymaster_portable.so \
-            vendor/etc/init/android.hardware.security.keymint@4.0-service.trustkernel.rc \
-            vendor/etc/init/android.hardware.gatekeeper-service.trustkernel.rc \
-            vendor/etc/init/trustkernel.rc \
-            vendor/etc/init/hw/meta_init.rc vendor/etc/init/hw/multi_init.rc \
-            vendor/etc/init/hw/init.mt6895.rc; do
+            bin/hw/android.hardware.security.keymint@4.0-service.trustkernel \
+            bin/hw/android.hardware.gatekeeper-service.trustkernel \
+            bin/teed bin/tlcrpmb_gp bin/migrate_tee_data \
+            lib64/libkeymint.so lib64/libgatekeeper.so lib64/libkmsetkey.so \
+            lib64/libTEECommon.so lib64/libteec.so lib64/libkeymaster_messages.so \
+            lib64/libkeymaster_portable.so lib64/lib_android_keymaster_keymint_utils.so \
+            lib64/android.hardware.security.keymint-V4-ndk.so \
+            lib64/android.hardware.security.keymint-V1-ndk.so \
+            lib64/android.hardware.gatekeeper-V1-ndk.so \
+            etc/init/android.hardware.security.keymint@4.0-service.trustkernel.rc \
+            etc/init/android.hardware.gatekeeper-service.trustkernel.rc \
+            etc/init/trustkernel.rc \
+            etc/init/hw/meta_init.rc etc/init/hw/multi_init.rc \
+            etc/init/hw/init.mt6895.rc etc/fstab.mt6895; do
             if [ -f "stock/vendor_extract/$p" ]; then
               cp --parents "stock/vendor_extract/$p" trustkernel-payload/
             else
               echo "MISSING: $p" | tee -a crypto-audit.txt
             fi
           done
-          find stock/vendor_extract/vendor/etc/vintf/manifest -type f \
-            \( -iname '*trustkernel*' -o -iname '*keymint*' -o -iname '*gatekeeper*' \) \
-            -exec cp --parents {} trustkernel-payload/ \; 2>/dev/null || true
-          find stock/vendor_extract/vendor/etc/init -maxdepth 2 -type f \
+          for p in etc/vintf/manifest/android.hardware.gatekeeper-service.trustkernel.xml \
+                   etc/vintf/manifest/android.hardware.security.keymint@4.0-service.trustkernel.xml \
+                   etc/vintf/manifest/android.hardware.security.secureclock-service.trustkernel.xml \
+                   etc/vintf/manifest/android.hardware.security.sharedsecret-service.trustkernel.xml \
+                   etc/selinux/vendor_file_contexts etc/selinux/vendor_hwservice_contexts \
+                   etc/selinux/vendor_property_contexts etc/selinux/vendor_service_contexts \
+                   etc/selinux/vendor_tee_service_contexts etc/selinux/vendor_sepolicy.cil \
+                   etc/ueventd.rc etc/ueventd.mt6895.rc; do
+            if [ -f "stock/vendor_extract/$p" ]; then
+              cp --parents "stock/vendor_extract/$p" trustkernel-payload/
+            fi
+          done
+          find stock/vendor_extract/etc/init -maxdepth 2 -type f \
             \( -iname '*trustkernel*' -o -iname '*keymint*' -o -iname '*gatekeeper*' -o -iname '*ueventd*' \) \
             -exec cp --parents {} trustkernel-payload/ \; 2>/dev/null || true
           {
+            echo
+            echo '=== TrustKernel init and VINTF configuration ==='
+            for f in trustkernel-payload/stock/vendor_extract/etc/init/*.rc \
+                     trustkernel-payload/stock/vendor_extract/etc/init/hw/meta_init.rc \
+                     trustkernel-payload/stock/vendor_extract/etc/init/hw/multi_init.rc \
+                     trustkernel-payload/stock/vendor_extract/etc/init/hw/init.mt6895.rc \
+                     trustkernel-payload/stock/vendor_extract/etc/vintf/manifest/*trustkernel*.xml; do
+              [ -f "$f" ] || continue
+              echo "--- $f"; cat "$f"
+            done
             echo
             echo '=== TrustKernel ELF dynamic dependencies ==='
             find trustkernel-payload -type f -print0 | while IFS= read -r -d '' f; do
               if file "$f" | grep -q 'ELF'; then
                 echo "--- $f"
+                readelf -h "$f" 2>&1 | grep -E 'Class:|Machine:' || true
                 readelf -d "$f" 2>&1 | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
               fi
             done
