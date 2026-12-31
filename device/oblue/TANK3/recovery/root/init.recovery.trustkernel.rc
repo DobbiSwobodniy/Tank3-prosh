@@ -43,10 +43,11 @@ service twrp.gatekeeper /vendor/bin/hw/android.hardware.gatekeeper-service.trust
     oneshot
 
 on property:sys.twrp.trustkernel.prepare=1
-    mount /vendor
-    mount /mnt/vendor/persist
-    mount /mnt/vendor/protect_f
-    mount /mnt/vendor/nvcfg
+    # /vendor is mounted by first-stage init from the logical vendor partition.
+    # Mount only the TrustKernel support partitions; never format or migrate them.
+    mount ext4 /dev/block/by-name/persist /mnt/vendor/persist
+    mount ext4 /dev/block/by-name/protect1 /mnt/vendor/protect_f
+    mount ext4 /dev/block/by-name/nvcfg /mnt/vendor/nvcfg
     mkdir /mnt/vendor/persist/t6 0770 system system
     mkdir /mnt/vendor/protect_f/tee 0770 system system
     mkdir /mnt/vendor/nvcfg/tee 0770 system system
