@@ -141,6 +141,14 @@ jobs:
           echo "GOMAXPROCS=$GOMAXPROCS; JAVA_TOOL_OPTIONS=$JAVA_TOOL_OPTIONS" | tee "$GITHUB_WORKSPACE/build.log"
           mka vendorbootimage -j1 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
           test -s out/target/product/TANK3/vendor_boot.img
+      # Preserve the expensive compiled recovery ramdisk before stock grafting.
+      # Packaging-only fixes can reuse this artifact without rebuilding all of TWRP.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TANK3-TWRP16-intermediate-vendor_boot
+          path: twrp/out/target/product/TANK3/vendor_boot.img
+          if-no-files-found: error
+          retention-days: 30
       - name: Graft and validate recovery fragment
         run: |
           set -euo pipefail
