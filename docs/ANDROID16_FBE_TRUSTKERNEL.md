@@ -20,8 +20,8 @@ It must not format either userdata or metadata.
 Stock vendor contains:
 
 - `/vendor/bin/teed`, `tlcrpmb_gp`, `migrate_tee_data`
-- AIDL KeyMint 4.0 service: `android.hardware.security.keymint@4.0-service.trustkernel`
-- AIDL Gatekeeper service: `android.hardware.gatekeeper-service.trustkernel`
+- AIDL KeyMint 4.0 service: `android.hardware.security.keymint@4.0-service.trustkernel` (VINTF `IKeyMintDevice/default`, HAL version 4; also RKP version 3)
+- AIDL Gatekeeper service: `android.hardware.gatekeeper-service.trustkernel` (VINTF `IGatekeeper/default`)
 - `libkeymint.so`, `libgatekeeper.so`, `libkmsetkey.so`, `libteec.so`,
   `libTEECommon.so`, KeyMint NDK interfaces
 - TrustKernel TA store in `/vendor/app/t6` (includes a ~9.9 MiB TA) and
@@ -46,15 +46,9 @@ Its modules.dep establishes at least:
 - `ufs-mediatek-mod.ko` itself depends on `rpmb.ko`, UFS debug and
   platform diagnostic modules.
 
-The stock PLATFORM fragment's modules.load file DOES list the relevant modules:
+The stock PLATFORM fragment's `modules.load` file DOES list the relevant modules:
 `rpmb.ko`, `rpmb-mtk.ko`, `ufs-mediatek-mod.ko`, `ufs-mediatek-dbg.ko`,
-`tkcore_drv.ko` and `tkcore.ko`. The module list is therefore intended to load
-them in normal boot. However, this does not prove that the recovery init path
-actually executes that modules.load list. Because the fragment is preserved by
-the vendor_boot graft, recovery must verify `/proc/modules` and the device nodes
-at runtime before starting TrustKernel; it must not blindly insert duplicates.
-If manual loading is needed, resolve the `modules.dep` graph rather than relying
-on the textual order of `modules.load`.
+`tkcore_drv.ko` and `tkcore.ko`. The module list is therefore intended to load them in normal boot. TWRP 16 has its own `KernelModuleLoader` when `TW_LOAD_VENDOR_MODULES` is set: it probes `/lib/modules` for vendor_boot modules when `TW_LOAD_VENDOR_BOOT_MODULES` is enabled, copies the directory to tmpfs, filters the explicit requested module names against `/sys/module`, creates `modules.load.twrp`, then calls libmodprobe using `modules.dep` to resolve dependencies. The device tree now provides that explicit list (commit `48f2e4d533f3d54faf276f3bffca4b4bd1c39792`). This is source-level confirmation of the intended mechanism, not runtime proof: the recovery must still confirm the PLATFORM fragment is visible at `/lib/modules`, inspect loader logs, `/proc/modules`, and device nodes. Do not blindly insert duplicates.
 
 ## Recovery integration still required
 
@@ -67,7 +61,7 @@ on the textual order of `modules.load`.
    closure; many may be Android platform libraries, but each must be checked
    against the actual TWRP recovery ramdisk.
 4. Start `teed` with the correct persistent paths and service permissions,
-   then start the matching KeyMint 4.0 and Gatekeeper AIDL services.
+   then start the matching AIDL KeyMint 4.0 and Gatekeeper services. The stock KeyMint service rc uses class `early_hal`; Gatekeeper uses class `hal`. Their AIDL VINTF manifests must be visible to the recovery servicemanager, and recovery must provide the matching vendor service contexts/policy and shared-library dependencies.
 5. Verify KeyMint registration and vold metadata decrypt in recovery logs.
 6. Only after a successful unlock test may the build be described as supporting
    /data decryption.
@@ -107,3 +101,16 @@ that the recovery image provides compatible Binder/HwBinder service managers.
 Do not start KeyMint/Gatekeeper or run `migrate_tee_data` until these
 prerequisites and mount permissions are verified. No stock persistent
 partition should be formatted or migrated during recovery testing.
+
+
+## Exact TrustKernel init semantics (rechecked against extracted vendor_a)
+
+`trustkernel.rc` performs the following stock actions:
+
+- On `post-fs`, it creates `/mnt/vendor/persist/t6`, `/mnt/vendor/protect_f/tee`, and `/mnt/vendor/nvcfg/tee`, sets ownership to `system:system`, then calls `exec_start migrate_tee_data` and starts `teed`.
+- `migrate_tee_data` is a one-shot service that receives `/mnt/vendor/protect_f/tee` and `/mnt/vendor/nvcfg/tee`. **Recovery must not invoke this service**: its mutation behavior is not needed to attempt a read-only key service startup and has not been proven safe in recovery.
+- `teed` is disabled, class `core`, runs as `system:system` with `SYS_RAWIO`, and consumes `/dev/tkcore_admin`, `/dev/mmcblk0rpmb`, `/dev/rpmb0`, `/vendor/app/t6`, `/vendor/etc/t6`, persistent TEE directories, and `/data/vendor/t6/{fs,app}`.
+- The `vendor.trustkernel.fs.state=prepare` property action creates `/data/vendor/t6/{fs,app}`; stock sets it after crypto-state properties. Recovery must create only the required data paths after metadata has been unlocked and `/data` is mounted, if the daemon's startup contract requires them. It must not pretend those paths exist before decrypt.
+- KeyMint and Gatekeeper are AIDL HAL services. The keymint service rc declares `vendor.keymint-4-0-trustkernel` in class `early_hal`; gatekeeper declares `vendor.gatekeeper` in class `hal`. The VINTF XML declares `IKeyMintDevice/default`, `IRemotelyProvisionedComponent/default`, and `IGatekeeper/default`.
+
+This means a safe recovery design cannot simply import the full stock rc: stock starts `teed` from `post-fs` before userdata mount, then depends on later crypto properties to prepare `/data/vendor/t6`. A recovery-specific staged start is required, with verified persistent mounts and kernel nodes first, and with no migration action. The AIDL manager, VINTF discovery, SELinux service contexts/policy, and ELF dependency closure must be verified before enabling KeyMint. Until these are present and tested, the current build must be treated as a bootability/porting milestone only, not a decrypt-capable recovery.
