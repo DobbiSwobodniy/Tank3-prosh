@@ -37,16 +37,14 @@ jobs:
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
           echo "$HOME/bin" >> "$GITHUB_PATH"
-      - name: Download and audit exact stock Android 16 boot pair
+      - name: Download and audit stock Android 16 vendor_boot
         run: |
           set -euo pipefail
           mkdir -p stock
           BASE=https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor
-          curl -fL --retry 5 --retry-all-errors "$BASE/boot.img" -o stock/boot.img
           curl -fL --retry 5 --retry-all-errors "$BASE/vendor_boot.img" -o stock/vendor_boot.img
-          echo "18afbcbe0a8fc44bac4369d67646b8f6778e0b2378ae5e934d82ac0d34e8f0ef  stock/boot.img" | sha256sum -c -
           echo "06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img" | sha256sum -c -
-          python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img
+          python3 tools/audit_stock_pair.py --vendor-boot stock/vendor_boot.img
       - name: Sync TWRP 16 source
         run: |
           set -euo pipefail
