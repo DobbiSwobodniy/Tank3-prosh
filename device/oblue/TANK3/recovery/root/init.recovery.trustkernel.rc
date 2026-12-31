@@ -49,6 +49,9 @@ on property:sys.twrp.trustkernel.prepare=1
     mkdir /mnt/vendor/protect_f/tee 0770 system system
     mkdir /mnt/vendor/nvcfg/tee 0770 system system
     start twrp.teed
+
+# teed publishes this only after the TrustKernel daemon is ready.
+on property:vendor.trustkernel.ready=true
     start twrp.keymint
 
 # Call only after TWRP has successfully mounted the decrypted /data mapping.
