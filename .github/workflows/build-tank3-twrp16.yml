@@ -9,6 +9,9 @@ on:
       - '.github/workflows/build-tank3-twrp16.yml'
 permissions:
   contents: read
+concurrency:
+  group: tank3-twrp16-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-22.04
