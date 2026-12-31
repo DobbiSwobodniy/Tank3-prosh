@@ -17,7 +17,7 @@ jobs:
       - name: Install image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y erofs-utils e2fsprogs file python3 binutils
+          sudo apt-get install -y erofs-utils e2fsprogs file python3 binutils kmod
       - name: Download exact Android 16 vendor and TEE images
         run: |
           set -euo pipefail
@@ -27,6 +27,31 @@ jobs:
           curl -fL --retry 5 --retry-all-errors "$BASE/tee.img" -o stock/tee.img
           curl -fL --retry 5 --retry-all-errors "$BASE/boot.img" -o stock/boot.img
           curl -fL --retry 5 --retry-all-errors "$BASE/vendor_boot.img" -o stock/vendor_boot.img
+          curl -fL --retry 5 --retry-all-errors "$BASE/vendor_dlkm_a.img" -o stock/vendor_dlkm_a.img
+          curl -fL --retry 5 --retry-all-errors "$BASE/system_dlkm_a.img" -o stock/system_dlkm_a.img
+          echo "8133b396b3b47cdf205a9b7d2c2411b9d55c1b66068ec0e4e3cbf6e2e908f3e5  stock/vendor_dlkm_a.img" | sha256sum -c -
+          echo "9ed4f692dc9ea067f19c8145fe546677f23427e1d6d612b02f778cee0a8d2afd  stock/system_dlkm_a.img" | sha256sum -c -
+          mkdir -p stock/vendor_dlkm_extract stock/system_dlkm_extract
+          fsck.erofs --extract=stock/vendor_dlkm_extract stock/vendor_dlkm_a.img
+          fsck.erofs --extract=stock/system_dlkm_extract stock/system_dlkm_a.img
+          {
+            echo '=== vendor_dlkm modules and vermagic ==='
+            find stock/vendor_dlkm_extract -type f -name '*.ko' -print0 | while IFS= read -r -d '' f; do
+              printf '%s | ' "$f"
+              modinfo -F vermagic "$f" 2>/dev/null || true
+              printf '  depends: '
+              modinfo -F depends "$f" 2>/dev/null || true
+            done
+            echo '=== vendor_dlkm module load metadata ==='
+            find stock/vendor_dlkm_extract -type f \( -name 'modules.load' -o -name 'modules.dep' \) -print -exec cat {} \;
+            echo '=== system_dlkm modules and vermagic ==='
+            find stock/system_dlkm_extract -type f -name '*.ko' -print0 | while IFS= read -r -d '' f; do
+              printf '%s | ' "$f"
+              modinfo -F vermagic "$f" 2>/dev/null || true
+              printf '  depends: '
+              modinfo -F depends "$f" 2>/dev/null || true
+            done
+          } > stock/dlkm-module-audit.txt
           echo "6523e513a40f9f392ce0a88bf8f95352fd78915421c6b401877690f7e8b760d3  stock/boot.img" | sha256sum -c -
           echo "06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img" | sha256sum -c -
           python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img | tee stock/vendor-boot-audit.txt
@@ -177,5 +202,6 @@ jobs:
             stock/crypto-candidates.txt
             stock/vendor-files.txt
             stock/vendor-boot-audit.txt
+            stock/dlkm-module-audit.txt
             trustkernel-payload/**
           retention-days: 30
