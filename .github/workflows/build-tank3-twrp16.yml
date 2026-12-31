@@ -1,3 +1,4 @@
+# Rebuild after linkerconfig recovery staging fix in device tree.
 name: Build TWRP 16 — Tank 3 Pro
 on:
   workflow_dispatch:
