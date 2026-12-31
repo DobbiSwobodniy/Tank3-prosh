@@ -99,7 +99,7 @@ jobs:
           report = out / "dependency-report"
           report.mkdir(parents=True, exist_ok=True)
           (report / "vendor-elf-files.txt").write_text("\n".join(str(x.relative_to(root)) for x in sorted(seen)) + "\n")
-          (report / "platform-or-unresolved.txt").write_text("\\n".join(sorted(set(unresolved))) + "\\n")
+          (report / "platform-or-unresolved.txt").write_text("\n".join(sorted(set(unresolved))) + "\n")
           print(f"Vendor ELF dependency closure: {len(seen)} files; {len(set(unresolved))} platform/unresolved SONAMEs")
           PY
           # EROFS vendor_a is already rooted at /vendor: paths are bin/, lib64/, etc/.
