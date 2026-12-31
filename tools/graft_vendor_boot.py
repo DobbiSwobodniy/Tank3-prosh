@@ -17,17 +17,25 @@ def unpack(image,outdir,tool):
     return [os.fsdecode(x) for x in argfile.read_bytes().split(b"\0") if x]
 
 def fragments(args):
-    found=[]; name=None; typ=None
+    # The unpacker may emit --vendor_ramdisk_fragment before or after its
+    # --ramdisk_type/--ramdisk_name metadata. Resolve each fragment as a group.
+    found=[]; pending=None
     for i,t in enumerate(args[:-1]):
-        if t=="--ramdisk_name": name=args[i+1]
-        elif t=="--ramdisk_type": typ=args[i+1]
-        elif t=="--vendor_ramdisk_fragment": found.append({"name":name,"type":typ,"path":args[i+1],"arg_index":i+1})
+        if t=="--vendor_ramdisk_fragment":
+            if pending is not None: found.append(pending)
+            pending={"path":args[i+1],"arg_index":i+1,"name":None,"type":None}
+        elif t=="--ramdisk_name" and pending is not None:
+            pending["name"]=args[i+1]
+        elif t=="--ramdisk_type" and pending is not None:
+            pending["type"]=args[i+1]
+    if pending is not None: found.append(pending)
     return found
 
 def recovery_fragment(args,label):
-    for x in fragments(args):
+    items=fragments(args)
+    for x in items:
         if (x["name"] or "").lower()=="recovery" or str(x["type"]).lower() in ("2","recovery"): return x
-    raise RuntimeError(f"{label}: no RECOVERY fragment found: {fragments(args)}")
+    raise RuntimeError(f"{label}: no RECOVERY fragment found: {items}")
 
 def cpio_names(path):
     blob=Path(path).read_bytes()
@@ -85,11 +93,12 @@ def main():
     subprocess.run([str(mk),*sa,"--vendor_boot",str(out)],check=True)
     if out.stat().st_size>a.partition_size: raise RuntimeError("output exceeds vendor_boot partition")
     ra=unpack(out,cd,tool); rr=recovery_fragment(ra,"output"); require_twrp(rr["path"],"Grafted output")
-    if len(fragments(ra))!=len(fragments(unpack(stock,out.parent/"stock_check",tool))): raise RuntimeError("fragment count changed")
+    stock_again=unpack(stock,out.parent/"stock_check",tool)
+    if len(fragments(ra))!=len(fragments(stock_again)): raise RuntimeError("fragment count changed")
     for f in ("dtb","bootconfig"):
         x=sd/f; y=cd/f
         if x.exists() and (not y.exists() or sha256(x)!=sha256(y)): raise RuntimeError(f"stock {f} changed")
-    sp=next((x for x in fragments(unpack(stock,out.parent/"platform_check",tool)) if str(x["type"]).lower() in ("1","platform")),None)
+    sp=next((x for x in fragments(stock_again) if str(x["type"]).lower() in ("1","platform")),None)
     rp=next((x for x in fragments(ra) if str(x["type"]).lower() in ("1","platform")),None)
     if sp and rp and sha256(sp["path"])!=sha256(rp["path"]): raise RuntimeError("PLATFORM fragment changed")
     if sha256(sr["path"])==sha256(rr["path"]): raise RuntimeError("RECOVERY fragment unchanged")
