@@ -1,0 +1,14 @@
+# Tank 3 Pro recovery identity — Android 16 / MT6895
+ro.product.device=TANK3
+ro.product.name=TANK3
+ro.product.model=TANK 3 Pro
+ro.product.manufacturer=OBLUE
+ro.product.brand=8849
+ro.hardware=mt6895
+ro.board.platform=mt6895
+ro.boot.dynamic_partitions=true
+ro.minui.pixel_format=BGRA_8888
+ro.build.version.release=16
+ro.build.version.sdk=36
+ro.build.id=BP2A.250605.031.A3
+ro.build.fingerprint=8849/TANK3/TANK3:16/BP2A.250605.031.A3/V01.00.02:user/release-keys
