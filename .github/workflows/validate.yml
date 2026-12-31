@@ -1,0 +1,20 @@
+name: Validate TWRP porting tools
+
+on:
+  push:
+    branches: [main, twrp-android16-port]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile audit tools
+        run: python -m py_compile tools/*.py
+      - name: Show audit help
+        run: python tools/audit_vendor_boot_v4.py --help
