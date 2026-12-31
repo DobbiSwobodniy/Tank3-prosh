@@ -6,6 +6,7 @@ on:
     paths:
       - 'device/oblue/TANK3/**'
       - 'tools/graft_vendor_boot.py'
+      - 'tools/audit_stock_pair.py'
       - '.github/workflows/build-tank3-twrp16.yml'
 permissions:
   contents: read
