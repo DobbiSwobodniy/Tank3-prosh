@@ -1,44 +1,50 @@
-# TWRP fstab — Unihertz / 8849 Tank 3 Pro, MT6895, Android 16.
-# Logical-partition slot flags follow the extracted stock MT6895 recovery fstab.
-/system      ext4  system       flags=display=System;logical;slotselect
-/system      erofs system       flags=display=System;logical;slotselect
-/system_ext  ext4  system_ext   flags=display=System_Ext;logical;slotselect
-/system_ext  erofs system_ext   flags=display=System_Ext;logical;slotselect
-/vendor      ext4  vendor       flags=display=Vendor;logical
-/vendor      erofs vendor       flags=display=Vendor;logical
-/product     ext4  product      flags=display=Product;logical
-/product     erofs product      flags=display=Product;logical
-/vendor_dlkm ext4  vendor_dlkm  flags=display=Vendor_DLKM;logical
-/vendor_dlkm erofs vendor_dlkm flags=display=Vendor_DLKM;logical
-/odm_dlkm    ext4  odm_dlkm     flags=display=ODM_DLKM;logical
-/odm_dlkm    erofs odm_dlkm     flags=display=ODM_DLKM;logical
-/system_dlkm ext4  system_dlkm  flags=display=System_DLKM;logical
-/system_dlkm erofs system_dlkm flags=display=System_DLKM;logical
+# Android 16 NON-EEA recovery fstab for Unihertz Tank 3 Pro / MT6895.
+# Standard Android fs_mgr format:
+# <src> <mount_point> <fs_type> <mount_flags> <fs_mgr_flags>
+# Dynamic partitions are logical and slot-selected as in stock fstab.mt6895.
 
-# Android 16 NON-EEA stock fstab.mt6895: metadata-keyed FBEv2 on F2FS.
-# Stock mount options include inlinecrypt; fs_mgr flags include inlinecrypt_optimized.
-# Preserve the exact stock cipher/policy and metadata key directory for TWRP/vold.
-# Do not format /metadata or /data during recovery bring-up.
-/metadata ext4 /dev/block/by-name/metadata flags=display=Metadata
-/data f2fs /dev/block/by-name/userdata flags=display=Data;fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized;keydirectory=/metadata/vold/metadata_encryption;quota;reservedsize=128m;checkpoint=fs;fsverity
+system /system erofs ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system /system ext4 ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system_ext /system_ext erofs ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+system_ext /system_ext ext4 ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
+vendor /vendor erofs ro wait,slotselect,logical,first_stage_mount,avb
+vendor /vendor ext4 ro wait,slotselect,logical,first_stage_mount,avb
+product /product erofs ro wait,slotselect,logical,first_stage_mount,avb
+product /product ext4 ro wait,slotselect,logical,first_stage_mount,avb
+vendor_dlkm /vendor_dlkm erofs ro wait,slotselect,logical,first_stage_mount,avb
+vendor_dlkm /vendor_dlkm ext4 ro wait,slotselect,logical,first_stage_mount,avb
+odm_dlkm /odm_dlkm erofs ro wait,slotselect,logical,first_stage_mount,avb
+odm_dlkm /odm_dlkm ext4 ro wait,slotselect,logical,first_stage_mount,avb
+system_dlkm /system_dlkm erofs ro wait,slotselect,logical,first_stage_mount,avb
+system_dlkm /system_dlkm ext4 ro wait,slotselect,logical,first_stage_mount,avb
 
-# TrustKernel persistence/support partitions. Mount only; never format during bring-up.
-/mnt/vendor/protect_f ext4 /dev/block/by-name/protect1 flags=display=Protect_F
-/mnt/vendor/protect_s ext4 /dev/block/by-name/protect2 flags=display=Protect_S
-/mnt/vendor/nvdata ext4 /dev/block/by-name/nvdata flags=display=NVData
-/mnt/vendor/nvcfg ext4 /dev/block/by-name/nvcfg flags=display=NVCfg
-/mnt/vendor/persist ext4 /dev/block/by-name/persist flags=display=Persist
+# Metadata must be mounted before userdata so vold can read the FBE key directory.
+/dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard wait,check,formattable,first_stage_mount
 
-# Portable microSD controller path is taken from the stock recovery fstab.
-/external_sd auto /devices/platform/soc/11240000.mmc* flags=display=MicroSD;storage;wipeingui;removable
-/usb_otg auto /devices/platform/usb_xhci* flags=display=USB-OTG;storage;removable
-/usb_otg auto /devices/platform/soc/11201000.usb0/11200000.xhci* flags=display=USB-OTG;storage;removable
+# Exact stock FBEv2 settings from vendor/etc/fstab.mt6895:
+# mount option inlinecrypt; AES-256-XTS/AES-256-CTS v2 + inlinecrypt_optimized;
+# key blobs are stored under /metadata/vold/metadata_encryption.
+# No wrappedkey_v0 or metadata_encryption cipher is declared by stock.
+/dev/block/by-name/userdata /data f2fs noatime,nosuid,nodev,discard,noflush_merge,fsync_mode=nobarrier,reserve_root=134217,resgid=1065,inlinecrypt latemount,wait,check,formattable,quota,resize,reservedsize=128m,checkpoint=fs,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,fsverity
 
-# Stock layout: boot is slot-selected; vendor_boot, init_boot and dtbo are not.
-/boot emmc /dev/block/by-name/boot flags=display=Boot;slotselect
-/vendor_boot emmc /dev/block/by-name/vendor_boot flags=display=Vendor_Boot
-/init_boot emmc /dev/block/by-name/init_boot flags=display=Init_Boot
-/dtbo emmc /dev/block/by-name/dtbo flags=display=DTBO
-/vbmeta emmc /dev/block/by-name/vbmeta flags=display=VBMeta
-/vbmeta_system emmc /dev/block/by-name/vbmeta_system flags=display=VBMeta_System;slotselect
-/vbmeta_vendor emmc /dev/block/by-name/vbmeta_vendor flags=display=VBMeta_Vendor;slotselect
+# TrustKernel persistent support partitions. Mount only; never format these.
+/dev/block/by-name/protect1 /mnt/vendor/protect_f ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
+/dev/block/by-name/protect2 /mnt/vendor/protect_s ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
+/dev/block/by-name/nvdata /mnt/vendor/nvdata ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
+/dev/block/by-name/nvcfg /mnt/vendor/nvcfg ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
+/dev/block/by-name/persist /mnt/vendor/persist ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check,formattable
+
+# Stock removable storage controllers.
+/devices/platform/soc/11240000.mmc* /external_sd auto defaults voldmanaged=sdcard1:auto,encryptable=userdata
+/devices/platform/usb_xhci* /usb_otg vfat defaults voldmanaged=usbotg:auto
+/devices/platform/soc/11201000.usb0/11200000.xhci* /usb_otg vfat defaults voldmanaged=usbotg:auto
+
+# Physical partitions.
+/dev/block/by-name/boot /boot emmc defaults wait,slotselect
+/dev/block/by-name/vendor_boot /vendor_boot emmc defaults wait
+/dev/block/by-name/init_boot /init_boot emmc defaults wait
+/dev/block/by-name/dtbo /dtbo emmc defaults wait
+/dev/block/by-name/vbmeta /vbmeta emmc defaults wait
+/dev/block/by-name/vbmeta_system /vbmeta_system emmc defaults wait,slotselect
+/dev/block/by-name/vbmeta_vendor /vbmeta_vendor emmc defaults wait,slotselect
+/dev/block/by-name/misc /misc emmc defaults defaults
