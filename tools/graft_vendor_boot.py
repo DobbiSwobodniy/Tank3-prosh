@@ -14,7 +14,12 @@ def unpack(image,outdir,tool):
     argfile=outdir/"mkbootimg_args.bin"
     with argfile.open("wb") as out:
         subprocess.run([sys.executable,str(tool),"--boot_img",str(Path(image).resolve()),"--out",str(outdir),"--format=mkbootimg","-0"],check=True,stdout=out)
-    return [os.fsdecode(x) for x in argfile.read_bytes().split(b"\0") if x]
+    # Preserve empty argv fields: --board '' and unnamed PLATFORM fragments are valid.
+    # Dropping them shifts following options and makes mkbootimg parse --dtb as --board's value.
+    raw_args=argfile.read_bytes().split(bytes([0]))
+    if raw_args and raw_args[-1]==b"":
+        raw_args.pop()
+    return [os.fsdecode(x) for x in raw_args]
 
 def fragments(args):
     # AOSP unpack_bootimg emits ramdisk_type/name before each fragment path.
