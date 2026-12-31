@@ -1,0 +1,87 @@
+name: Build TWRP 16 — Tank 3 Pro
+on:
+  workflow_dispatch:
+  push:
+    branches: [twrp-android16-port]
+    paths:
+      - 'device/oblue/TANK3/**'
+      - 'tools/graft_vendor_boot.py'
+      - '.github/workflows/build-tank3-twrp16.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost /usr/local/.ghcup /opt/az /usr/local/aws-cli /opt/microsoft /usr/share/swift /usr/local/go /usr/share/miniconda /opt/google
+          sudo apt-get clean
+          df -h /
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-core gnupg flex bison gperf build-essential zip curl zlib1g-dev libc6-dev-i386 lib32ncurses5-dev x11proto-core-dev libx11-dev lib32z1-dev libgl1-mesa-dev libxml2-utils xsltproc unzip python3 bc cpio rsync lz4 liblz4-tool libssl-dev imagemagick lzop pngcrush squashfs-tools libbz2-dev libncurses5 libncurses5-dev python-is-python3 ninja-build schedtool
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install repo tool
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Download stock Android 16 vendor_boot and verify hash
+        run: |
+          set -euo pipefail
+          mkdir -p stock
+          curl -fL --retry 5 --retry-all-errors https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor/vendor_boot.img -o stock/vendor_boot.img
+          echo "06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img" | sha256sum -c -
+      - name: Sync TWRP 16 source
+        run: |
+          mkdir twrp
+          cd twrp
+          repo init -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0 --depth=1
+          repo sync -c -j4 --force-sync --no-clone-bundle --no-tags --optimized-fetch
+      - name: Install device tree and extract DTB
+        run: |
+          mkdir -p twrp/device/oblue/TANK3/prebuilt
+          rsync -a --exclude .git device/oblue/TANK3/ twrp/device/oblue/TANK3/
+          python3 twrp/system/tools/mkbootimg/unpack_bootimg.py --boot_img stock/vendor_boot.img --out stock/unpacked --format=info
+          test -s stock/unpacked/dtb
+          cp stock/unpacked/dtb twrp/device/oblue/TANK3/prebuilt/dtb.img
+      - name: Build TWRP vendor_boot
+        run: |
+          cd twrp
+          export ALLOW_MISSING_DEPENDENCIES=true BUILD_BROKEN_DUP_RULES=true LC_ALL=C
+          source build/envsetup.sh
+          lunch twrp_TANK3-eng
+          test "$TARGET_PRODUCT" = twrp_TANK3
+          mka vendorbootimage -j2 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          test -s out/target/product/TANK3/vendor_boot.img
+      - name: Graft and validate recovery fragment
+        run: |
+          mkdir -p out
+          python3 tools/graft_vendor_boot.py --stock stock/vendor_boot.img --built twrp/out/target/product/TANK3/vendor_boot.img --output out/vendor_boot-TANK3-TWRP16.img --unpack-tool twrp/system/tools/mkbootimg/unpack_bootimg.py --mkbootimg twrp/out/host/linux-x86/bin/mkbootimg --partition-size 67108864
+          sha256sum out/vendor_boot-TANK3-TWRP16.img | tee out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TANK3-TWRP-Android16-vendor_boot
+          path: |
+            out/vendor_boot-TANK3-TWRP16.img
+            out/SHA256SUMS.txt
+          retention-days: 30
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TANK3-TWRP16-build-diagnostics
+          path: |
+            build.log
+            twrp/out/error.log
+            twrp/out/verbose.log.gz
+          if-no-files-found: ignore
+          retention-days: 7
