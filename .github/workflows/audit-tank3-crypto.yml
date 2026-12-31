@@ -85,7 +85,7 @@ jobs:
                   info = subprocess.run(["readelf", "-d", str(src)], capture_output=True, text=True, check=False).stdout
               except Exception:
                   continue
-              for soname in re.findall(r"Shared library: \\[(.*?)\\]", info):
+              for soname in re.findall(r"Shared library: \[(.*?)\]", info):
                   candidates = [p for base in ("lib64", "lib", "bin") for p in (root / base).rglob(soname)]
                   if candidates:
                       dep = candidates[0]
@@ -98,7 +98,7 @@ jobs:
                       unresolved.append(f"{src.relative_to(root)} -> {soname}")
           report = out / "dependency-report"
           report.mkdir(parents=True, exist_ok=True)
-          (report / "vendor-elf-files.txt").write_text("\\n".join(str(x.relative_to(root)) for x in sorted(seen)) + "\\n")
+          (report / "vendor-elf-files.txt").write_text("\n".join(str(x.relative_to(root)) for x in sorted(seen)) + "\n")
           (report / "platform-or-unresolved.txt").write_text("\\n".join(sorted(set(unresolved))) + "\\n")
           print(f"Vendor ELF dependency closure: {len(seen)} files; {len(set(unresolved))} platform/unresolved SONAMEs")
           PY
