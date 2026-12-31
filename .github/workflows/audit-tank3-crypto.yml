@@ -1,0 +1,62 @@
+name: Audit Tank 3 Pro Android 16 crypto payload
+on:
+  workflow_dispatch:
+  push:
+    branches: [twrp-android16-port]
+    paths:
+      - '.github/workflows/audit-tank3-crypto.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y erofs-utils e2fsprogs file python3
+      - name: Download exact Android 16 vendor and TEE images
+        run: |
+          set -euo pipefail
+          mkdir -p stock
+          BASE=https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor
+          curl -fL --retry 5 --retry-all-errors "$BASE/vendor_a.img" -o stock/vendor_a.img
+          curl -fL --retry 5 --retry-all-errors "$BASE/tee.img" -o stock/tee.img
+          echo "vendor_a bytes: $(stat -c %s stock/vendor_a.img)" | tee crypto-audit.txt
+          echo "tee bytes: $(stat -c %s stock/tee.img)" | tee -a crypto-audit.txt
+          file stock/vendor_a.img stock/tee.img | tee -a crypto-audit.txt
+          sha256sum stock/vendor_a.img stock/tee.img | tee -a crypto-audit.txt
+      - name: Extract vendor filesystem and inventory crypto components
+        run: |
+          set -euo pipefail
+          mkdir -p stock/vendor_extract
+          if file stock/vendor_a.img | grep -qi 'EROFS'; then
+            fsck.erofs --extract=stock/vendor_extract stock/vendor_a.img
+          elif file stock/vendor_a.img | grep -qi 'ext[234]'; then
+            sudo mount -o loop,ro stock/vendor_a.img /mnt
+            sudo cp -a /mnt/. stock/vendor_extract/
+            sudo umount /mnt
+          else
+            echo "Unsupported vendor image filesystem; stop rather than guessing." | tee -a crypto-audit.txt
+            exit 2
+          fi
+          find stock/vendor_extract -type f | sort > stock/vendor-files.txt
+          grep -Ei '/(bin|lib|lib64|etc|firmware)/|keymaster|keymint|gatekeeper|trustkernel|trustonic|tee|kmsetkey|vold|cryptfs|fscrypt|keystore' stock/vendor-files.txt > stock/crypto-candidates.txt || true
+          {
+            echo
+            echo '=== Crypto candidate paths ==='
+            cat stock/crypto-candidates.txt
+            echo
+            echo '=== Relevant init and VINTF references ==='
+            grep -RInaE 'keymaster|keymint|gatekeeper|trustkernel|trustonic|kmsetkey|metadata_encryption|fscrypt|vold' stock/vendor_extract/etc stock/vendor_extract/bin stock/vendor_extract/vendor 2>/dev/null | head -n 1000 || true
+          } >> crypto-audit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TANK3-Android16-crypto-audit
+          path: |
+            crypto-audit.txt
+            stock/crypto-candidates.txt
+            stock/vendor-files.txt
+          retention-days: 30
