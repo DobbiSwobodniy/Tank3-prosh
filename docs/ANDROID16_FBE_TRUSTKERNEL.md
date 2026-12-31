@@ -73,3 +73,37 @@ on the textual order of `modules.load`.
    /data decryption.
 
 No TEE, RPMB, TA or key material is fabricated or replaced by generic blobs.
+
+
+## Exact stock init service dependencies (from vendor_a.img)
+
+The stock init files show the following service names and ordering:
+
+- `migrate_tee_data` is a one-shot core service. It receives
+  `/mnt/vendor/protect_f/tee` and `/mnt/vendor/nvcfg/tee`.
+- `teed` is a disabled core service and must be started explicitly after
+  those persistent paths are mounted and prepared. It runs as system/system
+  with `SYS_RAWIO`, and uses `/dev/tkcore_admin`, the RPMB nodes, TA store,
+  prebuilt configuration and persistent paths shown above.
+- KeyMint service name is `vendor.keymint-4-0-trustkernel`, class
+  `early_hal`, executable
+  `/vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel`.
+- Gatekeeper service name is `vendor.gatekeeper`, class `hal`, executable
+  `/vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel`.
+- Stock `trustkernel.rc` starts `teed` on `post-fs`, and prepares
+  `/data/vendor/t6/{fs,app}` only after a crypto-state property event. It
+  starts KeyMint and Gatekeeper via their separate init rc files/classes.
+
+This stock ordering cannot be copied verbatim into TWRP: TWRP does not run the
+normal Android framework boot sequence, and its own vold-decrypt fallback
+does not by itself guarantee that the vendor TrustKernel services, properties,
+VINTF declarations, SELinux service contexts or Binder/HwBinder managers are
+available. The current `TW_CRYPTO_USE_SYSTEM_VOLD := true` setting is only a
+vold fallback switch, not proof that the MTK TrustKernel chain is operational.
+
+Before adding recovery init actions, verify that the TWRP 16 build actually
+contains the vold-decrypt service implementation and its init import, and
+that the recovery image provides compatible Binder/HwBinder service managers.
+Do not start KeyMint/Gatekeeper or run `migrate_tee_data` until these
+prerequisites and mount permissions are verified. No stock persistent
+partition should be formatted or migrated during recovery testing.
