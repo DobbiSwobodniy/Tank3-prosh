@@ -73,7 +73,7 @@ jobs:
           mkdir -p "$CCACHE_DIR"
           ccache -M 3G || true
           source build/envsetup.sh
-          lunch twrp_TANK3 trunk_staging eng
+          lunch twrp_TANK3 bp2a eng
           test "$TARGET_PRODUCT" = twrp_TANK3
           mka vendorbootimage -j2 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
           test -s out/target/product/TANK3/vendor_boot.img
