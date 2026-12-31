@@ -67,6 +67,15 @@ def main():
             print(f"  PLATFORM modules={len(mods)}; vermagic={verm}")
             print("  PLATFORM module names:", ", ".join(mod_names))
             print("  TEE/key-storage candidate modules:", ", ".join(tee_mods) if tee_mods else "none named by pattern")
+            for n,d in entries:
+                if n.endswith("/modules.load") or n == "modules.load":
+                    print(f"  MODULES.LOAD ({n}):")
+                    print(d.decode("utf-8","replace"))
+                if n.endswith("/modules.dep") or n == "modules.dep":
+                    lines=d.decode("utf-8","replace").splitlines()
+                    relevant=[line for line in lines if any(k in line.lower() for k in ("tkcore","rpmb","tee","ufs"))]
+                    print(f"  MODULES.DEP TEE/RPMB/UFS lines ({n}):")
+                    print("\\n".join(relevant))
         if typ==2: print("  TWRP executable:",bool(names & {"system/bin/twrp","sbin/twrp","bin/twrp"}))
     kernel=re.search(rb"Linux version ([^\x00\n]{1,180})",boot[4096:])
     if kernel: print("kernel:",kernel.group(1).decode("ascii","replace"))
