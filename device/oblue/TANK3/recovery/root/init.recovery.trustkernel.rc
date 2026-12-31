@@ -24,9 +24,10 @@ service twrp.teed /vendor/bin/teed \
     group system
     capabilities SYS_RAWIO
     disabled
-    oneshot
 
 service twrp.keymint /vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel
+    interface aidl android.hardware.security.keymint.IKeyMintDevice/default
+    interface aidl android.hardware.security.keymint.IRemotelyProvisionedComponent/default
     class early_hal
     user system
     group system
@@ -34,6 +35,7 @@ service twrp.keymint /vendor/bin/hw/android.hardware.security.keymint@4.0-servic
     oneshot
 
 service twrp.gatekeeper /vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel
+    interface aidl android.hardware.gatekeeper.IGatekeeper/default
     class hal
     user system
     group system
