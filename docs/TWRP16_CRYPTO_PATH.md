@@ -35,16 +35,18 @@ Stock NON-EEA vendor contains TrustKernel TEE, KeyMint and Gatekeeper components
 - persistent TEE directories are prepared during `post-fs`;
 - `migrate_tee_data` is invoked by stock init before `teed` is started;
 - TrustKernel daemon uses `/dev/tkcore_admin`, RPMB device nodes, `/mnt/vendor/persist/t6`, `/mnt/vendor/nvcfg/tee`, and vendor TA/config paths;
-- KeyMint service is `android.hardware.security.keymint@4.0-service.trustkernel` (class `early_hal`);
-- Gatekeeper service is `android.hardware.gatekeeper-service.trustkernel` (class `hal`).
+- KeyMint executable is `/vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel`; its VINTF manifest declares **AIDL** `android.hardware.security.keymint` version 4 (`IKeyMintDevice/default`) and version 3 (`IRemotelyProvisionedComponent/default`). Its init service is `vendor.keymint-4-0-trustkernel`, class `early_hal`.
+- Gatekeeper executable is `/vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel`; its VINTF manifest declares **AIDL** `android.hardware.gatekeeper/IGatekeeper/default`. Its init service is `vendor.gatekeeper`, class `hal`.
+- The service rc files define the services but do not by themselves guarantee that recovery has the matching AIDL servicemanager, VINTF manifest discovery, vendor service contexts, SELinux policy, or all dependent libraries.
 
 Do **not** blindly copy the stock `post-fs` action into recovery: `migrate_tee_data` can alter persistent TEE state. Recovery integration must mount existing persistent partitions without formatting and must not run migration unless its safety and prerequisites are independently established.
 
-Stock vendor_boot v4 contains the TrustKernel kernel modules in its PLATFORM fragment. The recovery must verify which modules are already loaded and whether required device nodes exist before attempting to start TrustKernel userspace; do not insert duplicate modules.
+Stock vendor_boot v4 contains the TrustKernel kernel modules in its PLATFORM fragment. The TWRP 16 source has a `KernelModuleLoader` gated by `TW_LOAD_VENDOR_MODULES`; with `TW_LOAD_VENDOR_BOOT_MODULES` it probes `/lib/modules` in recovery-in-boot mode. It copies module files to tmpfs, filters the requested `TW_LOAD_VENDOR_MODULES` list against `/sys/module`, writes `modules.load.twrp`, and uses libmodprobe (therefore the matching `modules.dep`) to resolve dependencies. This is the intended loader path for the device-tree list added in commit `48f2e4d`. It is still necessary to confirm at runtime that the PLATFORM fragment is exposed at `/lib/modules`, that the loader succeeds, and that `/dev/tkcore_admin` and RPMB nodes appear; the presence of a module in vendor_boot alone is not proof it loaded.
 
 ## Required next validation after a successful recovery build
 
-- Inspect the built recovery ramdisk for the crypto implementation, init/Binder/HwBinder support, and all required TrustKernel binaries, shared libraries, init rc files, TA/config payload.
+- Inspect the built recovery ramdisk for the crypto implementation, init/Binder support, AIDL servicemanager, keystore2 integration, vendor service contexts/policy, and all required TrustKernel binaries, shared libraries, init rc files, TA/config payload.
+- Confirm `/vendor` can be mounted read-only before starting the TrustKernel services and that all ELF dependencies resolve against recovery plus the mounted stock vendor image.
 - Verify the actual fstab parsed by TWRP exposes /metadata and /data with the stock keydirectory and fileencryption policy.
 - At runtime, verify /metadata is mounted before attempting metadata-key setup.
 - Verify required kernel modules and device nodes (including `/dev/tkcore_admin` and RPMB) before starting TrustKernel userspace.
