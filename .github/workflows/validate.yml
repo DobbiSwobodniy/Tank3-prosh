@@ -7,14 +7,32 @@ on:
     branches: [main]
 
 jobs:
-  python-syntax:
+  source-validation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Compile audit tools
+      - name: Compile Python tools
         run: python -m py_compile tools/*.py
+      - name: Validate vendor_boot fragment argument parser
+        run: |
+          python - <<'PY'
+          from tools.graft_vendor_boot import fragments
+          args = [
+              "--ramdisk_type", "1", "--ramdisk_name", "",
+              "--vendor_ramdisk_fragment", "platform.cpio",
+              "--ramdisk_type", "2", "--ramdisk_name", "recovery",
+              "--vendor_ramdisk_fragment", "recovery.cpio",
+          ]
+          got = fragments(args)
+          assert [(x["type"], x["name"], x["path"]) for x in got] == [
+              ("1", "", "platform.cpio"), ("2", "recovery", "recovery.cpio")
+          ], got
+          print("AOSP vendor_boot v4 fragment argument order: OK")
+          PY
+      - name: Check shell scripts
+        run: bash -n tools/build_local.sh tools/preflight.sh
       - name: Show audit help
         run: python tools/audit_vendor_boot_v4.py --help
