@@ -62,7 +62,11 @@ def main():
         if typ==1:
             mods=[d for n,d in entries if n.endswith(".ko")]
             verm=sorted({m.group(1).decode("ascii","replace") for d in mods if (m:=re.search(rb"vermagic=([^\x00]{1,160})",d))})
+            mod_names=sorted(n for n,_ in entries if n.endswith(".ko"))
+            tee_mods=[n for n in mod_names if any(k in n.lower() for k in ("tee","tkcore","rpmb","trust","keymaster"))]
             print(f"  PLATFORM modules={len(mods)}; vermagic={verm}")
+            print("  PLATFORM module names:", ", ".join(mod_names))
+            print("  TEE/key-storage candidate modules:", ", ".join(tee_mods) if tee_mods else "none named by pattern")
         if typ==2: print("  TWRP executable:",bool(names & {"system/bin/twrp","sbin/twrp","bin/twrp"}))
     kernel=re.search(rb"Linux version ([^\x00\n]{1,180})",boot[4096:])
     if kernel: print("kernel:",kernel.group(1).decode("ascii","replace"))
