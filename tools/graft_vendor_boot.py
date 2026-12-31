@@ -72,7 +72,9 @@ def cpio_names(path):
 def require_twrp(path,label):
     names=cpio_names(path); hits=names & {"sbin/recovery","system/bin/recovery","system/bin/twrp","sbin/twrp","bin/twrp"}
     if not hits: raise RuntimeError(f"{label}: no TWRP recovery executable (/sbin/recovery) in recovery CPIO")
-    print(f"{label}: TWRP executable found: {sorted(hits)[0]}")
+    if "init.rc" not in names: raise RuntimeError(f"{label}: missing root /init.rc in recovery CPIO; init cannot enter recovery init sequence")
+    if "init" not in names: raise RuntimeError(f"{label}: missing /init entry point in recovery CPIO")
+    print(f"{label}: TWRP executable found: {sorted(hits)[0]}; root init.rc present")
 
 def header(path):
     b=Path(path).read_bytes()[:16]
