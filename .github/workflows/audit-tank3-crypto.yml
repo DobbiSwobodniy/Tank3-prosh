@@ -53,6 +53,7 @@ jobs:
             grep -RInaE 'keymaster|keymint|gatekeeper|trustkernel|trustonic|kmsetkey|metadata_encryption|fscrypt|vold' stock/vendor_extract/etc stock/vendor_extract/bin stock/vendor_extract/vendor 2>/dev/null | head -n 1000 || true
           } >> crypto-audit.txt
           # Include the TrustKernel TA store and the helper referenced by trustkernel.rc.
+          mkdir -p trustkernel-payload
           for p in bin/tee_check_keybox etc/init/hw/init.project.rc \
                    etc/init/hw/meta_init.project.rc etc/init/hw/init.rc \
                    app/t6 etc/t6; do
