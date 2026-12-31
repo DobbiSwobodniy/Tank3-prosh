@@ -66,7 +66,7 @@ jobs:
           cp stock/unpacked/dtb twrp/device/oblue/TANK3/prebuilt/dtb.img
       - name: Build TWRP vendor_boot
         run: |
-          set -euo pipefail
+          set -eo pipefail
           cd twrp
           export ALLOW_MISSING_DEPENDENCIES=true BUILD_BROKEN_DUP_RULES=true LC_ALL=C
           export USE_CCACHE=1 CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" CCACHE_MAXSIZE=3G
