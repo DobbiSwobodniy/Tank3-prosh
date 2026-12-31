@@ -77,11 +77,10 @@ def main():
                     lines=d.decode("utf-8","replace").splitlines()
                     relevant=[line for line in lines if any(k in line.lower() for k in ("tkcore","rpmb","tee","ufs"))]
                     print(f"  MODULES.DEP TEE/RPMB/UFS lines ({n}):")
-                    print("
-".join(relevant))
+                    print("\n".join(relevant))
         if typ==2: print("  TWRP executable:",bool(names & {"system/bin/twrp","sbin/twrp","bin/twrp"}))
-    kernel=re.search(rb"Linux version ([^\x00
-]{1,180})",boot[4096:])
-    if kernel: print("kernel:",kernel.group(1).decode("ascii","replace"))
+    if boot is not None:
+        kernel=re.search(rb"Linux version ([^\x00\n]{1,180})",boot[4096:])
+        if kernel: print("kernel:",kernel.group(1).decode("ascii","replace"))
     print("Audit only; no boot or decryption claim.")
 if __name__=="__main__": main()
