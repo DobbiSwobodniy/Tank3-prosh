@@ -38,14 +38,25 @@ jobs:
             df -h /
           } | tee runner-diagnostics/runner-before-build.txt
           AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
-          if [ "$AVAILABLE_KB" -ge 8388608 ]; then
-            sudo fallocate -l 6G /swapfile
-            sudo chmod 600 /swapfile
-            sudo mkswap /swapfile
-            sudo swapon /swapfile
-            sudo sysctl vm.swappiness=10
+          ACTIVE_SWAP_KB=$(awk 'NR > 1 {sum += $3} END {print sum+0}' /proc/swaps)
+          if [ "$ACTIVE_SWAP_KB" -gt 0 ]; then
+            echo "Existing active swap detected; leaving it unchanged." | tee -a runner-diagnostics/runner-before-build.txt
+            swapon --show | tee -a runner-diagnostics/runner-before-build.txt
+          elif [ "$AVAILABLE_KB" -ge 8388608 ]; then
+            SWAP_PATH="$RUNNER_TEMP/tank3-build-swap"
+            if sudo fallocate -l 6G "$SWAP_PATH" &&
+               sudo chmod 600 "$SWAP_PATH" &&
+               sudo mkswap "$SWAP_PATH" &&
+               sudo swapon "$SWAP_PATH"; then
+              echo "Created additional 6G swap at $SWAP_PATH." | tee -a runner-diagnostics/runner-before-build.txt
+              sudo sysctl vm.swappiness=10
+            else
+              echo "Could not enable optional swap; continuing with runner-provided memory/swap." | tee -a runner-diagnostics/runner-before-build.txt
+              sudo swapoff "$SWAP_PATH" 2>/dev/null || true
+              sudo rm -f "$SWAP_PATH"
+            fi
           else
-            echo "Not enough free disk for 6G swap; continuing without swap." | tee -a runner-diagnostics/runner-before-build.txt
+            echo "Not enough free disk for 6G swap; continuing with runner-provided memory/swap." | tee -a runner-diagnostics/runner-before-build.txt
           fi
           free -h | tee runner-diagnostics/memory-after-swap.txt
           (
