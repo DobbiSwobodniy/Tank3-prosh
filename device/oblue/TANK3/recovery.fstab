@@ -15,10 +15,10 @@
 /system_dlkm ext4  system_dlkm  flags=display=System_DLKM;logical
 /system_dlkm erofs system_dlkm flags=display=System_DLKM;logical
 
-# Android 16 userdata: preserve the stock inlinecrypt and metadata-keyed FBE policy.
-# +inlinecrypt_optimized is deliberately omitted until its support is verified in TWRP.
+# Android 16 userdata: preserve the exact stock metadata-keyed FBE policy.
+# Keep inlinecrypt_optimized in fileencryption; do not add a separate inlinecrypt flag.
 /metadata ext4 /dev/block/by-name/metadata flags=display=Metadata
-/data f2fs /dev/block/by-name/userdata flags=display=Data;inlinecrypt;fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized;keydirectory=/metadata/vold/metadata_encryption;quota;reservedsize=128m;checkpoint=fs;fsverity
+/data f2fs /dev/block/by-name/userdata flags=display=Data;fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized;keydirectory=/metadata/vold/metadata_encryption;quota;reservedsize=128m;checkpoint=fs;fsverity
 
 # TrustKernel persistence/support partitions. Mount only; never format during bring-up.
 /mnt/vendor/protect_f ext4 /dev/block/by-name/protect1 flags=display=Protect_F
