@@ -1,22 +1,22 @@
 # TWRP fstab — Unihertz / 8849 Tank 3 Pro, MT6895, Android 16.
-# Dynamic logical partitions: retain both filesystem variants for GSI compatibility.
+# Logical-partition slot flags follow the extracted stock MT6895 recovery fstab.
 /system      ext4  system       flags=display=System;logical;slotselect
 /system      erofs system       flags=display=System;logical;slotselect
 /system_ext  ext4  system_ext   flags=display=System_Ext;logical;slotselect
 /system_ext  erofs system_ext   flags=display=System_Ext;logical;slotselect
-/vendor      ext4  vendor       flags=display=Vendor;logical;slotselect
-/vendor      erofs vendor       flags=display=Vendor;logical;slotselect
-/product     ext4  product      flags=display=Product;logical;slotselect
-/product     erofs product      flags=display=Product;logical;slotselect
-/vendor_dlkm ext4  vendor_dlkm  flags=display=Vendor_DLKM;logical;slotselect
-/vendor_dlkm erofs vendor_dlkm flags=display=Vendor_DLKM;logical;slotselect
-/odm_dlkm    ext4  odm_dlkm     flags=display=ODM_DLKM;logical;slotselect
-/odm_dlkm    erofs odm_dlkm     flags=display=ODM_DLKM;logical;slotselect
-/system_dlkm ext4  system_dlkm  flags=display=System_DLKM;logical;slotselect
-/system_dlkm erofs system_dlkm flags=display=System_DLKM;logical;slotselect
+/vendor      ext4  vendor       flags=display=Vendor;logical
+/vendor      erofs vendor       flags=display=Vendor;logical
+/product     ext4  product      flags=display=Product;logical
+/product     erofs product      flags=display=Product;logical
+/vendor_dlkm ext4  vendor_dlkm  flags=display=Vendor_DLKM;logical
+/vendor_dlkm erofs vendor_dlkm flags=display=Vendor_DLKM;logical
+/odm_dlkm    ext4  odm_dlkm     flags=display=ODM_DLKM;logical
+/odm_dlkm    erofs odm_dlkm     flags=display=ODM_DLKM;logical
+/system_dlkm ext4  system_dlkm  flags=display=System_DLKM;logical
+/system_dlkm erofs system_dlkm flags=display=System_DLKM;logical
 
-# Metadata-keyed FBE options copied from the Android 16 stock recovery fstab.
-# No format-data testing is part of the initial boot test.
+# Android 16 userdata: preserve the stock inlinecrypt and metadata-keyed FBE policy.
+# +inlinecrypt_optimized is deliberately omitted until its support is verified in TWRP.
 /metadata ext4 /dev/block/by-name/metadata flags=display=Metadata
 /data f2fs /dev/block/by-name/userdata flags=display=Data;inlinecrypt;fileencryption=aes-256-xts:aes-256-cts:v2;keydirectory=/metadata/vold/metadata_encryption;quota;reservedsize=128m;checkpoint=fs;fsverity
 
@@ -27,8 +27,8 @@
 /mnt/vendor/nvcfg ext4 /dev/block/by-name/nvcfg flags=display=NVCfg
 /mnt/vendor/persist ext4 /dev/block/by-name/persist flags=display=Persist
 
-# Portable microSD and USB OTG.
-/external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;wipeingui;removable
+# Portable microSD controller path is taken from the stock recovery fstab.
+/external_sd auto /devices/platform/soc/11240000.mmc* flags=display=MicroSD;storage;wipeingui;removable
 /usb_otg auto /devices/platform/usb_xhci* flags=display=USB-OTG;storage;removable
 /usb_otg auto /devices/platform/soc/11201000.usb0/11200000.xhci* flags=display=USB-OTG;storage;removable
 
