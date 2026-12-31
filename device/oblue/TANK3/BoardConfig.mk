@@ -1,8 +1,11 @@
 # Unihertz / 8849 Tank 3 Pro — TANK3 / MT6895 — Android 16
 DEVICE_PATH := device/oblue/TANK3
+
+# Build-system compatibility for the minimal TWRP manifest.
 ALLOW_MISSING_DEPENDENCIES := true
 BUILD_BROKEN_DUP_RULES := true
 
+# Architecture / platform
 TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_ABI := arm64-v8a
@@ -16,12 +19,14 @@ TARGET_NO_BOOTLOADER := true
 TARGET_NO_KERNEL := true
 TARGET_NO_RECOVERY := true
 
+# Android 16 build identity
 PLATFORM_VERSION := 16
 PLATFORM_VERSION_LAST_STABLE := $(PLATFORM_VERSION)
 PLATFORM_SECURITY_PATCH := 2026-09-05
 BOOT_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 VENDOR_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 
+# Stock boot is header v4 with kernel in boot.img; recovery ramdisk is in vendor_boot.
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_PAGE_SIZE := 4096
 BOARD_KERNEL_PAGESIZE := 4096
@@ -50,6 +55,7 @@ BOARD_MKBOOTIMG_ARGS += --dtb $(TARGET_PREBUILT_DTB)
 BOARD_MKBOOTIMG_ARGS += --vendor_cmdline "$(BOARD_VENDOR_CMDLINE)"
 BOARD_MKBOOTIMG_ARGS += --pagesize $(BOARD_PAGE_SIZE) --board ""
 
+# Dynamic partitions / filesystems (from Android 16 scatter and fstab).
 BOARD_SUPER_PARTITION_SIZE := 9663676416
 BOARD_SUPER_PARTITION_GROUPS := main
 BOARD_MAIN_SIZE := 9659482112
@@ -69,6 +75,7 @@ TARGET_USERIMAGES_USE_F2FS := true
 BOARD_USES_METADATA_PARTITION := true
 BOARD_AVB_ENABLE := true
 
+# TWRP recovery configuration.
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 TARGET_RECOVERY_DEVICE_DIRS += $(DEVICE_PATH)
 TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
@@ -93,6 +100,7 @@ TARGET_USES_LOGD := true
 TWRP_INCLUDE_LOGCAT := true
 TW_DEVICE_VERSION := Android16-PORT-WIP
 
+# Correct vendor_boot v4 recovery placement (no standalone recovery partition/kernel).
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 BOARD_EXCLUDE_KERNEL_FROM_RECOVERY_IMAGE := true
