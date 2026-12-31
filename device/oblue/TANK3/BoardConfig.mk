@@ -106,4 +106,5 @@ TW_DEVICE_VERSION := Android16-PORT-WIP
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
+TW_LOAD_VENDOR_MODULES := mcDrvModule.ko rpmb.ko ufs-mediatek-dbg.ko ufs-mediatek-mod.ko blocktag.ko mrdump.ko aee_aed.ko irq-dbg.ko rpmb-mtk.ko tkcore.ko tkcore_drv.ko
 TW_LOAD_VENDOR_BOOT_MODULES := true
