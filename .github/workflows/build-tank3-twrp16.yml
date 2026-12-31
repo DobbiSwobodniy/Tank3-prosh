@@ -36,37 +36,49 @@ jobs:
             free -h
             echo "=== DISK ==="
             df -h /
+            echo "=== CGROUP ==="
+            for f in /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.events /sys/fs/cgroup/memory.swap.max /sys/fs/cgroup/memory.swap.current; do
+              if [ -r "$f" ]; then echo "--- $f"; cat "$f"; fi
+            done
           } | tee runner-diagnostics/runner-before-build.txt
           AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
           ACTIVE_SWAP_KB=$(awk 'NR > 1 {sum += $3} END {print sum+0}' /proc/swaps)
-          if [ "$ACTIVE_SWAP_KB" -gt 0 ]; then
-            echo "Existing active swap detected; leaving it unchanged." | tee -a runner-diagnostics/runner-before-build.txt
-            swapon --show | tee -a runner-diagnostics/runner-before-build.txt
-          elif [ "$AVAILABLE_KB" -ge 8388608 ]; then
-            SWAP_PATH="$RUNNER_TEMP/tank3-build-swap"
-            if sudo fallocate -l 6G "$SWAP_PATH" &&
-               sudo chmod 600 "$SWAP_PATH" &&
-               sudo mkswap "$SWAP_PATH" &&
-               sudo swapon "$SWAP_PATH"; then
-              echo "Created additional 6G swap at $SWAP_PATH." | tee -a runner-diagnostics/runner-before-build.txt
-              sudo sysctl vm.swappiness=10
+          if [ "$AVAILABLE_KB" -ge 10485760 ]; then
+            SWAP_PATH="$RUNNER_TEMP/tank3-extra-swap"
+            if [ ! -e "$SWAP_PATH" ] && sudo fallocate -l 8G "$SWAP_PATH"; then
+              sudo chmod 600 "$SWAP_PATH"
+              if sudo mkswap "$SWAP_PATH" && sudo swapon "$SWAP_PATH"; then
+                echo "Enabled additional 8G swap at $SWAP_PATH." | tee -a runner-diagnostics/runner-before-build.txt
+                sudo sysctl vm.swappiness=20
+              else
+                echo "Additional swap could not be enabled; continuing safely." | tee -a runner-diagnostics/runner-before-build.txt
+                sudo rm -f "$SWAP_PATH"
+              fi
             else
-              echo "Could not enable optional swap; continuing with runner-provided memory/swap." | tee -a runner-diagnostics/runner-before-build.txt
-              sudo swapoff "$SWAP_PATH" 2>/dev/null || true
-              sudo rm -f "$SWAP_PATH"
+              echo "Insufficient disk or swap file already exists; retaining current swap." | tee -a runner-diagnostics/runner-before-build.txt
             fi
           else
-            echo "Not enough free disk for 6G swap; continuing with runner-provided memory/swap." | tee -a runner-diagnostics/runner-before-build.txt
+            echo "Less than 10G free disk; not allocating extra swap." | tee -a runner-diagnostics/runner-before-build.txt
           fi
-          free -h | tee runner-diagnostics/memory-after-swap.txt
+          {
+            echo "=== MEMORY AFTER SWAP ==="
+            free -h
+            echo "=== ACTIVE SWAP ==="
+            swapon --show
+          } | tee runner-diagnostics/memory-after-swap.txt
           (
             while true; do
-              echo "===== $(date -u +%FT%TZ) ====="
-              free -h
-              df -h /
-              sleep 30
+              {
+                echo "===== $(date -u +%FT%TZ) ====="
+                free -h
+                df -h /
+                for f in /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.events /sys/fs/cgroup/memory.swap.current /proc/pressure/memory; do
+                  if [ -r "$f" ]; then echo "--- $f"; cat "$f"; fi
+                done
+              } >> "$GITHUB_WORKSPACE/runner-diagnostics/resource-monitor.log" 2>&1
+              sleep 10
             done
-          ) >> runner-diagnostics/resource-monitor.log 2>&1 &
+          ) &
           echo $! > runner-diagnostics/resource-monitor.pid
       - name: Install build dependencies
         run: |
@@ -117,14 +129,16 @@ jobs:
         run: |
           set -eo pipefail
           cd twrp
-          export ALLOW_MISSING_DEPENDENCIES=true BUILD_BROKEN_DUP_RULES=true LC_ALL=C
+          export ALLOW_MISSING_DEPENDENCIES=true BUILD_BROKEN_DUP_RULES=true LC_ALL=C GOMAXPROCS=2
+          export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=2"
           export USE_CCACHE=1 CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" CCACHE_MAXSIZE=3G
           mkdir -p "$CCACHE_DIR"
           ccache -M 3G || true
           source build/envsetup.sh
           lunch twrp_TANK3-bp2a-eng
           test "$TARGET_PRODUCT" = twrp_TANK3
-          mka vendorbootimage -j1 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          echo "GOMAXPROCS=$GOMAXPROCS; JAVA_TOOL_OPTIONS=$JAVA_TOOL_OPTIONS" | tee "$GITHUB_WORKSPACE/build.log"
+          mka vendorbootimage -j1 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
           test -s out/target/product/TANK3/vendor_boot.img
       - name: Graft and validate recovery fragment
         run: |
