@@ -5,6 +5,7 @@ on:
     branches: [twrp-android16-port]
     paths:
       - '.github/workflows/audit-tank3-crypto.yml'
+      - 'tools/audit_stock_pair.py'
 permissions:
   contents: read
 jobs:
