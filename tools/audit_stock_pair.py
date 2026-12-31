@@ -42,7 +42,9 @@ def main():
     p.add_argument("--boot"); p.add_argument("--vendor-boot",required=True)
     p.add_argument("--partition-size",type=int,default=67108864); a=p.parse_args()
     boot=Path(a.boot).read_bytes() if a.boot else None; vb=Path(a.vendor_boot).read_bytes()
-    if boot is not None: print("boot SHA256:",sha(a.boot))\n    else: print("boot.img not supplied; kernel pairing remains unverified")\n    print("vendor_boot SHA256:",sha(a.vendor_boot))
+    if boot is not None: print("boot SHA256:",sha(a.boot))
+    else: print("boot.img not supplied; kernel pairing remains unverified")
+    print("vendor_boot SHA256:",sha(a.vendor_boot))
     if boot is not None and (boot[:8]!=b"ANDROID!" or struct.unpack_from("<I",boot,40)[0]!=4): raise SystemExit("FAIL: boot header is not v4")
     if len(vb)>a.partition_size or vb[:8]!=b"VNDRBOOT": raise SystemExit("FAIL: vendor_boot magic/size")
     ver,page=struct.unpack_from("<II",vb,8)
@@ -75,9 +77,11 @@ def main():
                     lines=d.decode("utf-8","replace").splitlines()
                     relevant=[line for line in lines if any(k in line.lower() for k in ("tkcore","rpmb","tee","ufs"))]
                     print(f"  MODULES.DEP TEE/RPMB/UFS lines ({n}):")
-                    print("\n".join(relevant))
+                    print("
+".join(relevant))
         if typ==2: print("  TWRP executable:",bool(names & {"system/bin/twrp","sbin/twrp","bin/twrp"}))
-    kernel=re.search(rb"Linux version ([^\x00\n]{1,180})",boot[4096:])
+    kernel=re.search(rb"Linux version ([^\x00
+]{1,180})",boot[4096:])
     if kernel: print("kernel:",kernel.group(1).decode("ascii","replace"))
     print("Audit only; no boot or decryption claim.")
 if __name__=="__main__": main()
