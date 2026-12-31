@@ -1,0 +1,67 @@
+# Recovery-only TrustKernel bootstrap for Tank 3 Pro / MT6895.
+# Deliberately excludes migrate_tee_data: recovery must never migrate TEE state.
+#
+# Start explicitly from recovery shell before attempting metadata decrypt:
+#   setprop sys.twrp.trustkernel.prepare 1
+#
+# This is a staged bring-up hook. It does not claim that KeyMint is operational;
+# verify service registration and teed logs before invoking metadata decryption.
+
+service twrp.teed /vendor/bin/teed \
+    --tzdev /dev/tkcore_admin \
+    --datapath /data/vendor/t6/fs \
+    --sptapath /data/vendor/t6/app \
+    --systapath /vendor/app/t6 \
+    --systapath /apex/com.mediatek.oemcrypto/firmware/t6 \
+    --rpmbdev /dev/mmcblk0rpmb \
+    --rpmbdev /dev/rpmb0 \
+    --prot /mnt/vendor/persist/t6 \
+    --prot /mnt/vendor/nvcfg/tee \
+    --prebuilt /vendor/etc/t6 \
+    --logpath /data/vendor/t6/tkcore.log \
+    --proprefix vendor.trustkernel
+    user system
+    group system
+    capabilities SYS_RAWIO
+    disabled
+    oneshot
+
+service twrp.keymint /vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel
+    class early_hal
+    user system
+    group system
+    disabled
+    oneshot
+
+service twrp.gatekeeper /vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel
+    class hal
+    user system
+    group system
+    disabled
+    oneshot
+
+on property:sys.twrp.trustkernel.prepare=1
+    mount /vendor
+    mount /mnt/vendor/persist
+    mount /mnt/vendor/protect_f
+    mount /mnt/vendor/nvcfg
+    mkdir /mnt/vendor/persist/t6 0770 system system
+    mkdir /mnt/vendor/protect_f/tee 0770 system system
+    mkdir /mnt/vendor/nvcfg/tee 0770 system system
+    start twrp.teed
+    start twrp.keymint
+
+# Call only after TWRP has successfully mounted the decrypted /data mapping.
+on property:sys.twrp.trustkernel.data_mounted=1
+    mkdir /data/vendor 0770 system system
+    mkdir /data/vendor/t6 0770 system system
+    mkdir /data/vendor/t6/fs 0770 system system
+    mkdir /data/vendor/t6/app 0770 system system
+    chown system system /data/vendor/t6
+    chown system system /data/vendor/t6/fs
+    chown system system /data/vendor/t6/app
+    setprop vendor.trustkernel.fs.mode 3
+    setprop vendor.trustkernel.fs.state ready
+
+on property:sys.twrp.trustkernel.gatekeeper=1
+    start twrp.gatekeeper
