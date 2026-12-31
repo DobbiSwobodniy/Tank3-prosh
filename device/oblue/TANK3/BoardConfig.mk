@@ -82,8 +82,8 @@ TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
 TW_INCLUDE_CRYPTO := true
 TW_INCLUDE_CRYPTO_FBE := true
 TW_INCLUDE_FBE_METADATA_DECRYPT := true
-# Use Android's vold decryption backend for MTK metadata/FBE integration.
-TW_CRYPTO_USE_SYSTEM_VOLD := true
+# TWRP 16 uses its in-tree fscrypt metadata-decrypt path; the legacy
+# TW_CRYPTO_USE_SYSTEM_VOLD switch is not consumed by this branch.
 TW_USE_FSCRYPT_POLICY := 2
 TW_INCLUDE_FASTBOOTD := true
 TW_INCLUDE_LPDUMP := true
