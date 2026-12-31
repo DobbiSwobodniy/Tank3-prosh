@@ -96,4 +96,5 @@ jobs:
             crypto-audit.txt
             stock/crypto-candidates.txt
             stock/vendor-files.txt
+            trustkernel-payload/**
           retention-days: 30
