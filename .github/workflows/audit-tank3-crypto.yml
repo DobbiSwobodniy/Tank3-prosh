@@ -55,6 +55,16 @@ jobs:
           echo "6523e513a40f9f392ce0a88bf8f95352fd78915421c6b401877690f7e8b760d3  stock/boot.img" | sha256sum -c -
           echo "06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img" | sha256sum -c -
           python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img | tee stock/vendor-boot-audit.txt
+          python3 - <<'PY' | tee stock/boot-kernel-audit.txt
+          import hashlib, struct
+          from pathlib import Path
+          b=Path("stock/boot.img").read_bytes()
+          page=4096
+          ksize=struct.unpack_from("<I",b,8)[0]
+          kernel=b[page:page+ksize]
+          print("boot.img kernel bytes:",len(kernel))
+          print("boot.img kernel SHA256:",hashlib.sha256(kernel).hexdigest())
+          PY
           echo "vendor_a bytes: $(stat -c %s stock/vendor_a.img)" | tee crypto-audit.txt
           echo "tee bytes: $(stat -c %s stock/tee.img)" | tee -a crypto-audit.txt
           file stock/vendor_a.img stock/tee.img | tee -a crypto-audit.txt
@@ -202,6 +212,7 @@ jobs:
             stock/crypto-candidates.txt
             stock/vendor-files.txt
             stock/vendor-boot-audit.txt
+            stock/boot-kernel-audit.txt
             stock/dlkm-module-audit.txt
             trustkernel-payload/**
           retention-days: 30
