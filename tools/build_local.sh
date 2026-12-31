@@ -6,12 +6,12 @@ JOBS="${JOBS:-2}"
 MANIFEST="https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git"
 BRANCH="twrp-16.0"
 BASE="https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor"
+for cmd in git curl python3 sha256sum; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
 mkdir -p "$WORK/stock"
 for item in boot.img vendor_boot.img dtbo.img vbmeta.img; do
   [[ -s "$WORK/stock/$item" ]] || curl -fL --retry 5 --retry-all-errors "$BASE/$item" -o "$WORK/stock/$item"
 done
-for cmd in git curl python3 sha256sum; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
-python3 "$ROOT/tools/verify_inputs.py"
+TANK3_STOCK_DIR="$WORK/stock" python3 "$ROOT/tools/verify_inputs.py"
 FREE_GB=$(df -BG "$WORK" | awk 'NR==2 {gsub("G", "", $4); print $4}')
 if (( FREE_GB < 180 )); then echo "ERROR: need at least 180 GiB free disk; available: $FREE_GB GiB" >&2; exit 2; fi
 sudo apt-get update
