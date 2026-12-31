@@ -17,18 +17,15 @@ def unpack(image,outdir,tool):
     return [os.fsdecode(x) for x in argfile.read_bytes().split(b"\0") if x]
 
 def fragments(args):
-    # The unpacker may emit --vendor_ramdisk_fragment before or after its
-    # --ramdisk_type/--ramdisk_name metadata. Resolve each fragment as a group.
-    found=[]; pending=None
+    # AOSP unpack_bootimg emits ramdisk_type/name before each fragment path.
+    found=[]; metadata={}
     for i,t in enumerate(args[:-1]):
-        if t=="--vendor_ramdisk_fragment":
-            if pending is not None: found.append(pending)
-            pending={"path":args[i+1],"arg_index":i+1,"name":None,"type":None}
-        elif t=="--ramdisk_name" and pending is not None:
-            pending["name"]=args[i+1]
-        elif t=="--ramdisk_type" and pending is not None:
-            pending["type"]=args[i+1]
-    if pending is not None: found.append(pending)
+        if t=="--ramdisk_type": metadata["type"]=args[i+1]
+        elif t=="--ramdisk_name": metadata["name"]=args[i+1]
+        elif t=="--vendor_ramdisk_fragment":
+            found.append({"path":args[i+1],"arg_index":i+1,
+                          "name":metadata.get("name"),"type":metadata.get("type")})
+            metadata={}
     return found
 
 def recovery_fragment(args,label):
