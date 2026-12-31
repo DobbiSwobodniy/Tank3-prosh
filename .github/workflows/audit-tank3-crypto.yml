@@ -16,7 +16,7 @@ jobs:
       - name: Install image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y erofs-utils e2fsprogs file python3
+          sudo apt-get install -y erofs-utils e2fsprogs file python3 binutils
       - name: Download exact Android 16 vendor and TEE images
         run: |
           set -euo pipefail
@@ -51,6 +51,43 @@ jobs:
             echo
             echo '=== Relevant init and VINTF references ==='
             grep -RInaE 'keymaster|keymint|gatekeeper|trustkernel|trustonic|kmsetkey|metadata_encryption|fscrypt|vold' stock/vendor_extract/etc stock/vendor_extract/bin stock/vendor_extract/vendor 2>/dev/null | head -n 1000 || true
+          } >> crypto-audit.txt
+          # Preserve the exact Tank 3 Pro TrustKernel payload and service policy.
+          mkdir -p trustkernel-payload
+          for p in \
+            vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel \
+            vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel \
+            vendor/bin/teed vendor/bin/tlcrpmb_gp vendor/bin/migrate_tee_data \
+            vendor/lib64/libkeymint.so vendor/lib64/libgatekeeper.so \
+            vendor/lib64/libkmsetkey.so vendor/lib64/libTEECommon.so \
+            vendor/lib64/libteec.so vendor/lib64/libkeymaster_messages.so \
+            vendor/lib64/libkeymaster_portable.so \
+            vendor/etc/init/android.hardware.security.keymint@4.0-service.trustkernel.rc \
+            vendor/etc/init/android.hardware.gatekeeper-service.trustkernel.rc \
+            vendor/etc/init/trustkernel.rc \
+            vendor/etc/init/hw/meta_init.rc vendor/etc/init/hw/multi_init.rc \
+            vendor/etc/init/hw/init.mt6895.rc; do
+            if [ -f "stock/vendor_extract/$p" ]; then
+              cp --parents "stock/vendor_extract/$p" trustkernel-payload/
+            else
+              echo "MISSING: $p" | tee -a crypto-audit.txt
+            fi
+          done
+          find stock/vendor_extract/vendor/etc/vintf/manifest -type f \
+            \( -iname '*trustkernel*' -o -iname '*keymint*' -o -iname '*gatekeeper*' \) \
+            -exec cp --parents {} trustkernel-payload/ \; 2>/dev/null || true
+          find stock/vendor_extract/vendor/etc/init -maxdepth 2 -type f \
+            \( -iname '*trustkernel*' -o -iname '*keymint*' -o -iname '*gatekeeper*' -o -iname '*ueventd*' \) \
+            -exec cp --parents {} trustkernel-payload/ \; 2>/dev/null || true
+          {
+            echo
+            echo '=== TrustKernel ELF dynamic dependencies ==='
+            find trustkernel-payload -type f -print0 | while IFS= read -r -d '' f; do
+              if file "$f" | grep -q 'ELF'; then
+                echo "--- $f"
+                readelf -d "$f" 2>&1 | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
+              fi
+            done
           } >> crypto-audit.txt
       - uses: actions/upload-artifact@v4
         with:
