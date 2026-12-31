@@ -2,6 +2,9 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
 $(call inherit-product, vendor/twrp/config/common.mk)
 $(call inherit-product, device/oblue/TANK3/device.mk)
+
+# Ensure the TWRP recovery executable is built and installed into recovery ramdisk.
+PRODUCT_PACKAGES += recovery
 PRODUCT_DEVICE := TANK3
 PRODUCT_NAME := twrp_TANK3
 PRODUCT_BRAND := 8849
