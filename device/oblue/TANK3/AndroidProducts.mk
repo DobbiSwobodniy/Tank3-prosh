@@ -1,2 +1,2 @@
 PRODUCT_MAKEFILES := $(LOCAL_DIR)/twrp_TANK3.mk
-COMMON_LUNCH_CHOICES := twrp_TANK3-trunk_staging-eng
+COMMON_LUNCH_CHOICES := twrp_TANK3-bp2a-eng
