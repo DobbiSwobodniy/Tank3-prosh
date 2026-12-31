@@ -52,6 +52,56 @@ jobs:
             echo '=== Relevant init and VINTF references ==='
             grep -RInaE 'keymaster|keymint|gatekeeper|trustkernel|trustonic|kmsetkey|metadata_encryption|fscrypt|vold' stock/vendor_extract/etc stock/vendor_extract/bin stock/vendor_extract/vendor 2>/dev/null | head -n 1000 || true
           } >> crypto-audit.txt
+          # Include the TrustKernel TA store and the helper referenced by trustkernel.rc.
+          for p in bin/tee_check_keybox etc/init/hw/init.project.rc \
+                   etc/init/hw/meta_init.project.rc etc/init/hw/init.rc \
+                   app/t6 etc/t6; do
+            if [ -e "stock/vendor_extract/$p" ]; then
+              cp -a --parents "stock/vendor_extract/$p" trustkernel-payload/
+            fi
+          done
+          # Resolve recursive vendor-side DT_NEEDED closure from all relevant ELF seeds.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil, subprocess
+          root = Path("stock/vendor_extract")
+          out = Path("trustkernel-payload")
+          seeds = [
+              "bin/hw/android.hardware.security.keymint@4.0-service.trustkernel",
+              "bin/hw/android.hardware.gatekeeper-service.trustkernel",
+              "bin/teed", "bin/tlcrpmb_gp", "bin/migrate_tee_data",
+              "bin/tee_check_keybox", "lib64/libkeymint.so",
+              "lib64/libgatekeeper.so", "lib64/libkmsetkey.so",
+          ]
+          queue = [root / x for x in seeds if (root / x).is_file()]
+          seen = set()
+          unresolved = []
+          while queue:
+              src = queue.pop(0)
+              if src in seen:
+                  continue
+              seen.add(src)
+              try:
+                  info = subprocess.run(["readelf", "-d", str(src)], capture_output=True, text=True, check=False).stdout
+              except Exception:
+                  continue
+              for soname in re.findall(r"Shared library: \\[(.*?)\\]", info):
+                  candidates = [p for base in ("lib64", "lib", "bin") for p in (root / base).rglob(soname)]
+                  if candidates:
+                      dep = candidates[0]
+                      queue.append(dep)
+                      target = out / dep.relative_to(root)
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      if not target.exists():
+                          shutil.copy2(dep, target)
+                  else:
+                      unresolved.append(f"{src.relative_to(root)} -> {soname}")
+          report = out / "dependency-report"
+          report.mkdir(parents=True, exist_ok=True)
+          (report / "vendor-elf-files.txt").write_text("\\n".join(str(x.relative_to(root)) for x in sorted(seen)) + "\\n")
+          (report / "platform-or-unresolved.txt").write_text("\\n".join(sorted(set(unresolved))) + "\\n")
+          print(f"Vendor ELF dependency closure: {len(seen)} files; {len(set(unresolved))} platform/unresolved SONAMEs")
+          PY
           # EROFS vendor_a is already rooted at /vendor: paths are bin/, lib64/, etc/.
           # Keep the real payload, init policy, VINTF and SELinux context files for analysis.
           mkdir -p trustkernel-payload
