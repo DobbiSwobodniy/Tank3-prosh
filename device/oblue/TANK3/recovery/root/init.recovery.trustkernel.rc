@@ -33,7 +33,6 @@ service twrp.keymint /vendor/bin/hw/android.hardware.security.keymint@4.0-servic
     user system
     group system
     disabled
-    oneshot
 
 service twrp.gatekeeper /vendor/bin/hw/android.hardware.gatekeeper-service.trustkernel
     interface aidl android.hardware.gatekeeper.IGatekeeper/default
@@ -41,7 +40,6 @@ service twrp.gatekeeper /vendor/bin/hw/android.hardware.gatekeeper-service.trust
     user system
     group system
     disabled
-    oneshot
 
 on property:sys.twrp.trustkernel.prepare=1
     # Require the matching Android 16 vendor payload; do not fall back to
