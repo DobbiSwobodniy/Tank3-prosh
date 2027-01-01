@@ -68,35 +68,36 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img | tee stock/vendor-boot-kernel-audit.txt
+          KERNEL_RELEASE="$(awk '/^kernel:/ {print $2; exit}' stock/vendor-boot-kernel-audit.txt)"
+          echo "Exact stock kernel release: $KERNEL_RELEASE"
           mkdir -p stock/mounts stock/extracted
           for image in vendor_dlkm_a system_dlkm_a; do
-            src="stock/${image}.img"
+            src="stock/"$image".img"
             raw="$src"
-            magic="$(od -An -tx1 -N4 "$src" | tr -d ' \\n')"
+            magic="$(od -An -tx1 -N4 "$src" | tr -d ' \n')"
             if [ "$magic" = "3aff26ed" ]; then
-              raw="stock/${image}.raw.img"
+              raw="stock/"$image".raw.img"
               simg2img "$src" "$raw"
             fi
-            mountpoint="stock/mounts/$image"
-            dest="stock/extracted/$image"
-            mkdir -p "$mountpoint" "$dest"
-            if sudo mount -o loop,ro "$raw" "$mountpoint" 2>/dev/null; then
-              find "$mountpoint" -type f -name '*.ko' -print0 | while IFS= read -r -d '' module; do
-                printf '%s: ' "$module"
-                modinfo -F vermagic "$module" 2>/dev/null || true
-              done | sort -u > "stock/${image}.vermagic.txt"
-              sudo umount "$mountpoint"
-            elif file "$raw" | grep -qi 'EROFS'; then
+            dest="stock/extracted/"$image
+            mkdir -p "$dest"
+            erofs_magic="$(od -An -tx1 -j 1024 -N4 "$raw" | tr -d ' \n')"
+            ext4_magic="$(od -An -tx1 -j 1080 -N2 "$raw" | tr -d ' \n')"
+            if [ "$erofs_magic" = "e2e1f5e0" ]; then
               fsck.erofs --extract="$dest" "$raw"
-              find "$dest" -type f -name '*.ko' -print0 | while IFS= read -r -d '' module; do
-                printf '%s: ' "$module"
-                modinfo -F vermagic "$module" 2>/dev/null || true
-              done | sort -u > "stock/${image}.vermagic.txt"
+            elif [ "$ext4_magic" = "53ef" ]; then
+              debugfs -R "rdump /lib/modules $dest" "$raw" >/dev/null
             else
-              echo "Unable to mount/extract $raw ($(file -b "$raw"))" | tee "stock/${image}.vermagic.txt"
+              echo "Unknown filesystem in $raw; EROFS magic=$erofs_magic ext4 magic=$ext4_magic"
+              exit 1
             fi
+            find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 | while IFS= read -r -d '' module; do
+              printf '%s: ' "$module"
+              modinfo -F vermagic "$module" 2>/dev/null || true
+            done | sort -u > "stock/"$image".vermagic.txt"
             echo "=== $image module vermagic ==="
-            cat "stock/${image}.vermagic.txt"
+            cat "stock/"$image".vermagic.txt"
+            echo "module files: $(find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) | wc -l)"
           done
       - name: Add root init.rc to the preserved recovery CPIO
         run: |
