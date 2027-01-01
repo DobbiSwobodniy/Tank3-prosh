@@ -5,6 +5,7 @@ on:
     branches: [twrp-android16-port]
     paths:
       - '.github/workflows/repack-tank3-twrp16.yml'
+      - 'tools/patch_recovery_init_cpio.py'
 permissions:
   contents: read
   actions: read
