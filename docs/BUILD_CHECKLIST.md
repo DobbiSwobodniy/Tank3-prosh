@@ -5,7 +5,7 @@
 - [ ] Resolve kernel/module build-ID mismatch using a matching vendor module set.
 - [ ] Extract exact partition names and sizes from matching Android 16 scatter and by-name map.
 - [ ] Derive recovery fstab from matching Android 16 fstab; preserve metadata-keyed FBE semantics.
-- [ ] Locate matching Android 16 TrustKernel/KeyMint services, libraries, init rc and TA/RPMB dependencies.
+- [ ] Complete the TrustKernel/KeyMint audit in [TRUST_KEYMINT_AUDIT.md](TRUST_KEYMINT_AUDIT.md): identify matching Android 16 services, libraries, init rc, VINTF declarations, kernel interfaces and TA/RPMB dependencies. Do not mark complete until verified against the exact firmware.
 - [ ] Build vendor_boot v4 with separate PLATFORM and RECOVERY fragments.
 - [ ] Validate header, page alignment, ramdisk table, fragment types/names, DTB and bootconfig.
 - [ ] Validate TWRP binary/app and required shared libraries in recovery fragment.
