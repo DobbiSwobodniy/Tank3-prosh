@@ -145,7 +145,7 @@ def main():
         if "import /init.recovery.${ro.hardware}.rc" not in runtime_text:
             raise RuntimeError("Runtime init lost the property-expanded MTK hardware import")
         if "system/bin/linker" not in all_names and re.search(
-            r"^\\s*symlink\\s+/system/bin/linker\\s+", runtime_text, re.M
+            r"^\s*symlink\s+/system/bin/linker\s+", runtime_text, re.M
         ):
             raise RuntimeError("Runtime init still links to the absent 32-bit linker")
         if "system/bin/charger" not in all_names:
@@ -154,7 +154,7 @@ def main():
                 if line.startswith("service charger "):
                     block = []
                     for item in lines[i + 1:]:
-                        if item and not item.startswith((" ", "\\t")):
+                        if item and not item.startswith((" ", "\t")):
                             break
                         block.append(item)
                     if not any(item.strip() == "class charger" for item in block):
