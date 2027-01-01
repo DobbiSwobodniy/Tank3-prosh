@@ -7,8 +7,10 @@ from graft_vendor_boot import unpack, recovery_fragment, fragments, cpio_names
 def run(args, cwd=None, stdin=None, stdout=None):
     subprocess.run(args, cwd=cwd, stdin=stdin, check=True, stdout=stdout)
 
-def patch_init(root, all_names):
-    target = root / "init.rc"
+def patch_init(target, all_names):
+    # Patch the exact init script supplied by the caller. On Android 16
+    # recovery-as-ramdisk, second-stage init normally loads
+    # /system/etc/init/hw/init.rc, not an arbitrary root /init.rc.
     text = target.read_text()
     original = text
 
@@ -127,8 +129,37 @@ def main():
             os.chmod(target, 0o644)
             print("Installed root init.rc from recovery-specific system init.")
 
-        patch_init(root, all_names)
+        # Keep the root init script safe for boot paths that explicitly
+        # select /init.rc, but also patch the actual Android second-stage
+        # recovery init script. Without this, charger/linker fixes in root
+        # init.rc would not affect the TWRP init.rc under /system.
+        patch_init(target, all_names)
+        runtime_init = root / "system/etc/init/hw/init.rc"
+        if not runtime_init.is_file():
+            raise RuntimeError("Missing runtime recovery init: system/etc/init/hw/init.rc")
+        patch_init(runtime_init, all_names)
         patch_usb_rc(root)
+
+        # Assert the changes landed in the init script that Android 16 loads.
+        runtime_text = runtime_init.read_text()
+        if "import /init.recovery.${ro.hardware}.rc" not in runtime_text:
+            raise RuntimeError("Runtime init lost the property-expanded MTK hardware import")
+        if "system/bin/linker" not in all_names and re.search(
+            r"^\\s*symlink\\s+/system/bin/linker\\s+", runtime_text, re.M
+        ):
+            raise RuntimeError("Runtime init still links to the absent 32-bit linker")
+        if "system/bin/charger" not in all_names:
+            lines = runtime_text.splitlines()
+            for i, line in enumerate(lines):
+                if line.startswith("service charger "):
+                    block = []
+                    for item in lines[i + 1:]:
+                        if item and not item.startswith((" ", "\\t")):
+                            break
+                        block.append(item)
+                    if not any(item.strip() == "class charger" for item in block):
+                        raise RuntimeError("Runtime charger service remains in the default class")
+                    break
 
         rebuilt = td / "rebuilt.cpio"
         with rebuilt.open("wb") as out:
