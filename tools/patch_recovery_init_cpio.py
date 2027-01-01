@@ -32,9 +32,7 @@ def main():
             raise RuntimeError(f"Unsupported recovery ramdisk compression: {magic.hex()}")
         root=td/"root"
         root.mkdir()
-        with raw.open("rb") as src:
-            run(["cpio","-idm","--no-absolute-filenames"],cwd=root,stdout=None)
-        # cpio reads stdin, so extract explicitly from the archive.
+        # cpio reads the archive from stdin; do not invoke it once with empty stdin.
         with raw.open("rb") as src:
             subprocess.run(["cpio","-idm","--no-absolute-filenames"],cwd=root,stdin=src,check=True,stdout=subprocess.DEVNULL)
         target=root/"init.rc"
