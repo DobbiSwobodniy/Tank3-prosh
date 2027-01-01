@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/repack-tank3-twrp16.yml'
       - 'tools/patch_recovery_init_cpio.py'
+      - 'tools/patch_recovery_init_cpio.py'
 permissions:
   contents: read
   actions: read
@@ -66,13 +67,14 @@ jobs:
           PYTHONPATH=tools python3 tools/patch_recovery_init_cpio.py \
             --built intermediate/vendor_boot.img \
             --unpack-tool twrp-tools/system/tools/mkbootimg/unpack_bootimg.py \
-            --work work/patch
+            --work work/patch \
+            --mkbootimg twrp-tools/mkbootimg
       - name: Graft recovery into stock vendor_boot and validate
         run: |
           set -euo pipefail
           python3 tools/graft_vendor_boot.py \
             --stock stock/vendor_boot.img \
-            --built intermediate/vendor_boot.img \
+            --built work/patch/vendor_boot.patched.img \
             --output out/vendor_boot-TANK3-TWRP16.img \
             --unpack-tool twrp-tools/system/tools/mkbootimg/unpack_bootimg.py \
             --mkbootimg twrp-tools/mkbootimg \
