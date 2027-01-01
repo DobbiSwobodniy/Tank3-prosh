@@ -4,7 +4,13 @@ $(call inherit-product, vendor/twrp/config/common.mk)
 $(call inherit-product, device/oblue/TANK3/device.mk)
 
 # Ensure the TWRP recovery executable is built and installed into recovery ramdisk.
-PRODUCT_PACKAGES += recovery
+# Recovery's Android 16 ELF binaries use the recovery-specific dynamic linker.
+# Include both modules explicitly: this minimal TWRP product does not inherit
+# the platform base_vendor recovery package list.
+PRODUCT_PACKAGES += \
+    recovery \
+    linker.recovery \
+    ld.config.recovery.txt
 PRODUCT_DEVICE := TANK3
 PRODUCT_NAME := twrp_TANK3
 PRODUCT_BRAND := 8849
