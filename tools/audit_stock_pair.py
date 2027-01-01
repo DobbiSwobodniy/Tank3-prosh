@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only validation of the Tank 3 Pro Android 16 boot/vendor_boot pair."""
+# Crypto payload audit inputs are downloaded from the matching V16.0.0_vendor release.
 from pathlib import Path
 import argparse, ctypes, ctypes.util, hashlib, re, struct
 
