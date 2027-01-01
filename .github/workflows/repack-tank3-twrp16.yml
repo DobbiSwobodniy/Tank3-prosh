@@ -6,9 +6,8 @@ on:
     paths:
       - '.github/workflows/repack-tank3-twrp16.yml'
       - 'tools/patch_recovery_init_cpio.py'
-      - 'tools/patch_recovery_init_cpio.py'
 permissions:
-  contents: read
+  contents: write
   actions: read
 concurrency:
   group: tank3-twrp16-repack
@@ -88,3 +87,20 @@ jobs:
             out/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+      - name: Commit validated recovery image to repository
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p recovery-images
+          cp out/vendor_boot-TANK3-TWRP16.img recovery-images/vendor_boot-TANK3-TWRP16.img
+          cp out/SHA256SUMS.txt recovery-images/SHA256SUMS.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recovery-images/vendor_boot-TANK3-TWRP16.img recovery-images/SHA256SUMS.txt
+          if git diff --cached --quiet; then
+            echo "Repository already contains this exact image."
+          else
+            git commit -m "Add validated TWRP 16 vendor_boot image for Tank 3 Pro"
+            git push origin HEAD:twrp-android16-port
+          fi
