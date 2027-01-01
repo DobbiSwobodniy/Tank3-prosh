@@ -74,7 +74,14 @@ def require_twrp(path,label):
     if not hits: raise RuntimeError(f"{label}: no TWRP recovery executable (/sbin/recovery) in recovery CPIO")
     if "init.rc" not in names: raise RuntimeError(f"{label}: missing root /init.rc in recovery CPIO; init cannot enter recovery init sequence")
     if "init" not in names: raise RuntimeError(f"{label}: missing /init entry point in recovery CPIO")
-    print(f"{label}: TWRP executable found: {sorted(hits)[0]}; root init.rc present")
+    # Android 16 recovery ELFs use /system/bin/linker64. Its recovery-specific
+    # linker config is also needed for vendor-side HAL dependencies.
+    required = ("system/bin/linker64", "system/etc/ld.config.txt",
+                "init.recovery.trustkernel.rc")
+    missing = [item for item in required if item not in names]
+    if missing:
+        raise RuntimeError(f"{label}: recovery CPIO is missing runtime-critical files: {missing}")
+    print(f"{label}: TWRP executable found: {sorted(hits)[0]}; init, linker64, ld.config and TrustKernel RC present")
 
 def header(path):
     b=Path(path).read_bytes()[:16]
