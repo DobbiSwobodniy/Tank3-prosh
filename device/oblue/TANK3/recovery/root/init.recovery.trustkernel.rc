@@ -4,8 +4,9 @@
 # Start explicitly from recovery shell before attempting metadata decrypt:
 #   setprop sys.twrp.trustkernel.prepare 1
 #
-# This is a staged bring-up hook. It does not claim that KeyMint is operational;
-# verify service registration and teed logs before invoking metadata decryption.
+# The vendor HALs, TEE daemon and TA store are used from the matching Android 16
+# /vendor partition. This hook does not claim that KeyMint is operational until
+# the service and device-node checks have passed.
 
 service twrp.teed /vendor/bin/teed \
     --tzdev /dev/tkcore_admin \
@@ -43,14 +44,46 @@ service twrp.gatekeeper /vendor/bin/hw/android.hardware.gatekeeper-service.trust
     oneshot
 
 on property:sys.twrp.trustkernel.prepare=1
-    # /vendor is mounted by first-stage init from the logical vendor partition.
-    # Mount only the TrustKernel support partitions; never format or migrate them.
+    # Require the matching Android 16 vendor payload; do not fall back to
+    # generic or Android 15 TrustKernel binaries.
+    wait /vendor/bin/teed 10
+    wait /vendor/bin/hw/android.hardware.security.keymint@4.0-service.trustkernel 10
+    wait /vendor/app/t6 10
+    wait /vendor/etc/t6 10
+
+    # These are persistent stock support partitions. Mount only; never format.
+    mkdir /mnt/vendor 0755 root root
+    mkdir /mnt/vendor/persist 0755 root root
+    mkdir /mnt/vendor/protect_f 0755 root root
+    mkdir /mnt/vendor/nvcfg 0755 root root
+    wait /dev/block/by-name/persist 10
+    wait /dev/block/by-name/protect1 10
+    wait /dev/block/by-name/nvcfg 10
     mount ext4 /dev/block/by-name/persist /mnt/vendor/persist
     mount ext4 /dev/block/by-name/protect1 /mnt/vendor/protect_f
     mount ext4 /dev/block/by-name/nvcfg /mnt/vendor/nvcfg
     mkdir /mnt/vendor/persist/t6 0770 system system
     mkdir /mnt/vendor/protect_f/tee 0770 system system
     mkdir /mnt/vendor/nvcfg/tee 0770 system system
+
+    # Apply the stock ueventd ownership/modes explicitly: recovery may not
+    # import vendor/etc/ueventd.rc before these nodes are created.
+    wait /dev/tkcore_admin 10
+    wait /dev/tkcore_client 10
+    wait /dev/tkcoredrv 10
+    wait /dev/rpmb0 10
+    wait /dev/mmcblk0rpmb 10
+    chown system system /dev/tkcore_admin
+    chmod 0600 /dev/tkcore_admin
+    chown root system /dev/tkcore_client
+    chmod 0660 /dev/tkcore_client
+    chown root system /dev/tkcoredrv
+    chmod 0660 /dev/tkcoredrv
+    chown root system /dev/rpmb0
+    chmod 0660 /dev/rpmb0
+    chown root system /dev/mmcblk0rpmb
+    chmod 0660 /dev/mmcblk0rpmb
+
     start twrp.teed
 
 # teed publishes this only after the TrustKernel daemon is ready.
