@@ -49,6 +49,31 @@ def main():
                 raise RuntimeError("No root init.rc and no stock system/etc/init/hw/init.rc found inside recovery CPIO; refusing to invent init sequence.")
             shutil.copyfile(source,target)
             os.chmod(target,0o644)
+
+        # The inherited init.rc marked charger critical but left it in the
+        # default class. Normal recovery then launches /system/bin/charger;
+        # repeated exits of a critical service can trigger an init reboot.
+        # Keep it in the dedicated charger class, outside class_start default.
+        init_text=target.read_text()
+        lines=init_text.splitlines()
+        for i,line in enumerate(lines):
+            if line.startswith("service charger "):
+                end=i+1
+                while end < len(lines) and (lines[end].startswith("    ") or not lines[end].strip()):
+                    end += 1
+                block=lines[i:end]
+                class_lines=[j for j,x in enumerate(block) if x.strip().startswith("class ")]
+                if class_lines:
+                    block[class_lines[0]]="    class charger"
+                else:
+                    block.insert(1,"    class charger")
+                lines[i:end]=block
+                target.write_text("\n".join(lines)+"\n")
+                print("Recovery init.rc: charger service isolated in class charger.")
+                break
+        else:
+            raise RuntimeError("No 'service charger' block found in recovery init.rc; refusing to repack without validating charger startup.")
+
         rebuilt=td/"rebuilt.cpio"
         with rebuilt.open("wb") as out:
             subprocess.run("find . -print0 | cpio --null -o -H newc --owner=0:0",cwd=root,shell=True,check=True,stdout=out,stderr=subprocess.PIPE)
