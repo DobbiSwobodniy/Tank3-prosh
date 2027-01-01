@@ -1,1 +1,1 @@
-d0803c4c8b485a6791b51d2b255fade32009743d0785d48366b414aebc5defc9  out/vendor_boot-TANK3-TWRP16.img
+a12eadb58b585ed97388f28dd3241666bf4efbef5471deef5eb60b27d44b7d1f  out/vendor_boot-TANK3-TWRP16.img
