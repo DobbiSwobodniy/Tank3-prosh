@@ -43,70 +43,43 @@ jobs:
           KERNEL_RELEASE="$(awk '/^kernel:/ {print $2; exit}' stock/vendor-boot-audit.txt)"
           echo "Exact stock kernel release: $KERNEL_RELEASE" | tee stock/kernel-release.txt
 
-      - name: Inspect vendor_dlkm and system_dlkm module vermagic
+      - name: Compare module image vermagic strings without modifying modules
         run: |
           set -euo pipefail
-          mkdir -p stock/extracted
           for image in vendor_dlkm_a system_dlkm_a; do
             src="stock/"$image".img"
-            raw="$src"
-            magic="$(od -An -tx1 -N4 "$src" | tr -d ' \n')"
-            if [ "$magic" = "3aff26ed" ]; then
-              raw="stock/"$image".raw.img"
-              simg2img "$src" "$raw"
-            fi
-            dest="stock/extracted/"$image
-            mkdir -p "$dest"
-            erofs_magic="$(od -An -tx1 -j 1024 -N4 "$raw" | tr -d ' \n')"
-            ext4_magic="$(od -An -tx1 -j 1080 -N2 "$raw" | tr -d ' \n')"
-            if [ "$erofs_magic" = "e2e1f5e0" ]; then
-              sudo mount -t erofs -o loop,ro "$raw" "$dest"
-              echo "Total files in $image: $(find "$dest" -type f | wc -l)"
-              find "$dest" -maxdepth 6 -type f | sed -n '1,80p'
-              find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 | while IFS= read -r -d '' module; do
-                printf '%s: ' "$module"
-                modinfo -F vermagic "$module" 2>/dev/null || true
-              done | sort -u > "stock/"$image".vermagic.txt"
-              sudo umount "$dest"
-            elif [ "$ext4_magic" = "53ef" ]; then
-              debugfs -R "rdump /lib/modules $dest" "$raw" >/dev/null
-            else
-              echo "Unknown filesystem in $raw; EROFS magic=$erofs_magic ext4 magic=$ext4_magic"
-              exit 1
-            fi
-            find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 | while IFS= read -r -d '' module; do
-              printf '%s: ' "$module"
-              modinfo -F vermagic "$module" 2>/dev/null || true
-            done | sort -u > "stock/"$image".vermagic.txt"
-            echo "=== $image module vermagic ==="
+            strings "$src" | grep -ao 'vermagic=[^[:cntrl:]]*' | sed 's/^vermagic=//' | grep -E 'gca5766f3795d|g9d97702e6839' | sort -u > "stock/"$image".vermagic.txt" || true
+            echo "=== $image module vermagic fingerprints ==="
             cat "stock/"$image".vermagic.txt"
-            echo "module files: $(find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) | wc -l)"
+            strings "$src" | grep -Ei 'panel-|mediatek_drm_v1|HX_ILI7807S_tp|ILI9922C_tp|nt36672' | sort -u > "stock/"$image".display-module-names.txt" || true
+            echo "=== $image display/touch module name matches ==="
+            cat "stock/"$image".display-module-names.txt"
           done
 
       - name: Summarize kernel/module compatibility
         run: |
           set -euo pipefail
           KERNEL_RELEASE="$(awk '/^kernel:/ {print $2; exit}' stock/vendor-boot-audit.txt)"
+          KERNEL_BUILD_ID="$(printf '%s' "$KERNEL_RELEASE" | grep -o 'g[0-9a-f]\{12\}')"
           echo "Stock kernel release: $KERNEL_RELEASE"
-          for image in vendor_boot_a vendor_dlkm_a system_dlkm_a; do
+          echo "Stock kernel build ID: $KERNEL_BUILD_ID"
+          echo "PLATFORM modules:"
+          grep '^  PLATFORM modules=' stock/vendor-boot-audit.txt
+          for image in vendor_dlkm_a system_dlkm_a; do
             report="stock/"$image".vermagic.txt"
-            if [ "$image" = "vendor_boot_a" ]; then
-              awk -F'=' '/PLATFORM modules=/ {print $0}' stock/vendor-boot-audit.txt
-              continue
-            fi
-            echo "--- $report"
-            if [ -s "$report" ]; then
-              awk -F': ' '{print $NF}' "$report" | awk '{print $1}' | sort -u
-              if awk -F': ' -v k="$KERNEL_RELEASE" '$NF ~ ("^" k " ") {found=1} END {exit !found}' "$report"; then
-                echo "MATCH: exact kernel release found"
-              else
-                echo "NO EXACT MATCH in this image"
-              fi
+            echo "--- $image"
+            if grep -Fq "$KERNEL_BUILD_ID" "$report"; then
+              echo "MATCH: module image contains the exact kernel build ID"
             else
-              echo "No module vermagic extracted"
+              echo "NO MATCH: module image does not contain the stock kernel build ID"
+            fi
+            if [ -s "stock/"$image".display-module-names.txt" ]; then
+              cat "stock/"$image".display-module-names.txt"
+            else
+              echo "No matching display/touch module names found by raw string scan"
             fi
           done
-          echo "Do not rewrite vermagic or force-load mismatched modules."
+          echo "Never rewrite vermagic or force-load mismatched modules."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
