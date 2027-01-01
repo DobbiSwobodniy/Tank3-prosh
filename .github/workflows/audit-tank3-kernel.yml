@@ -1,0 +1,115 @@
+name: Audit Tank 3 Pro Android 16 kernel/modules
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [twrp-android16-port]
+    paths:
+      - '.github/workflows/audit-tank3-kernel.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install image inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 curl file kmod e2fsprogs erofs-utils android-sdk-libsparse-utils liblz4-1
+
+      - name: Download exact Android 16 stock image set
+        run: |
+          set -euo pipefail
+          BASE=https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor
+          mkdir -p stock
+          curl -fL --retry 5 --retry-all-errors "$BASE/boot.img" -o stock/boot.img
+          curl -fL --retry 5 --retry-all-errors "$BASE/vendor_boot.img" -o stock/vendor_boot.img
+          curl -fL --retry 5 --retry-all-errors "$BASE/vendor_dlkm_a.img" -o stock/vendor_dlkm_a.img
+          curl -fL --retry 5 --retry-all-errors "$BASE/system_dlkm_a.img" -o stock/system_dlkm_a.img
+          echo "18afbcbe0a8fc44bac4369d67646b8f6778e0b2378ae5e934d82ac0d34e8f0ef  stock/boot.img" | sha256sum -c -
+          echo "06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img" | sha256sum -c -
+          sha256sum stock/vendor_dlkm_a.img stock/system_dlkm_a.img | tee stock/dlkm-sha256.txt
+          file stock/*.img | tee stock/image-types.txt
+
+      - name: Compare stock boot kernel with PLATFORM modules
+        run: |
+          set -euo pipefail
+          python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img | tee stock/vendor-boot-audit.txt
+          python3 - <<'PY' | tee stock/kernel-release.txt
+          import re, struct
+          from pathlib import Path
+          b=Path("stock/boot.img").read_bytes()
+          page=4096
+          ksize=struct.unpack_from("<I",b,8)[0]
+          kernel=b[page:page+ksize]
+          m=re.search(rb"Linux version ([^\\x00\\n]{1,180})",kernel)
+          if not m:
+              raise SystemExit("Unable to extract Linux kernel release from boot.img")
+          full=m.group(1).decode("ascii","replace")
+          print("kernel_full:",full)
+          print("kernel_release:",full.split()[0])
+          PY
+
+      - name: Inspect vendor_dlkm and system_dlkm module vermagic
+        run: |
+          set -euo pipefail
+          mkdir -p stock/extracted
+          for image in vendor_dlkm_a system_dlkm_a; do
+            src="stock/function () { [native code] }.img"
+            raw="$src"
+            magic="$(od -An -tx1 -N4 "$src" | tr -d ' \n')"
+            if [ "$magic" = "3aff26ed" ]; then
+              raw="stock/function () { [native code] }.raw.img"
+              simg2img "$src" "$raw"
+            fi
+            dest="stock/extracted/$image"
+            mkdir -p "$dest"
+            if file "$raw" | grep -qi 'ext[234] filesystem'; then
+              debugfs -R "rdump /lib/modules $dest" "$raw" >/dev/null 2>&1 || true
+            elif file "$raw" | grep -qi 'EROFS'; then
+              fsck.erofs --extract="$dest" "$raw" >/dev/null 2>&1
+            else
+              echo "Unknown filesystem in $raw; searching raw image strings for vermagic"
+              strings "$raw" | grep -E '^vermagic=' | sort -u > "stock/function () { [native code] }.vermagic.txt" || true
+            fi
+            find "$dest" -type f -name '*.ko' -print0 | while IFS= read -r -d '' module; do
+              printf '%s: ' "$module"
+              modinfo -F vermagic "$module" 2>/dev/null || true
+            done | sort -u > "stock/function () { [native code] }.vermagic.txt"
+            echo "=== $image ==="
+            cat "stock/function () { [native code] }.vermagic.txt"
+            echo "module files: $(find "$dest" -type f -name '*.ko' | wc -l)"
+          done
+
+      - name: Summarize kernel/module compatibility
+        run: |
+          set -euo pipefail
+          KERNEL_RELEASE="$(sed -n 's/^kernel_release: //p' stock/kernel-release.txt)"
+          echo "Stock kernel release: $KERNEL_RELEASE"
+          for report in stock/vendor_dlkm_a.vermagic.txt stock/system_dlkm_a.vermagic.txt; do
+            echo "--- $report"
+            if [ -s "$report" ]; then
+              awk -F': ' '{print $NF}' "$report" | awk '{print $1}' | sort -u
+              if awk -F': ' '{print $NF}' "$report" | awk -v k="$KERNEL_RELEASE" '$1==k {found=1} END {exit !found}'; then
+                echo "MATCH: at least one module set advertises the exact kernel release"
+              else
+                echo "NO EXACT MATCH in this image"
+              fi
+            else
+              echo "No module vermagic extracted from this image"
+            fi
+          done
+          echo "NOTE: This is a compatibility audit only; do not rewrite vermagic or force-load mismatched modules."
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TANK3-Android16-kernel-module-audit
+          path: stock/
+          if-no-files-found: warn
+          retention-days: 30
