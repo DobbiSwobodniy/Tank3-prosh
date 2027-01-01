@@ -23,7 +23,7 @@ jobs:
       - name: Install repack dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3 cpio lz4 unzip kmod e2fsprogs erofs-utils android-sdk-libsparse-utils file
+          sudo apt-get install -y python3 cpio lz4 unzip
       - name: Download preserved intermediate vendor_boot from build #60
         uses: actions/download-artifact@v4
         with:
@@ -37,11 +37,7 @@ jobs:
           set -euo pipefail
           mkdir -p stock
           curl -fL --retry 5 --retry-all-errors 'https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor/vendor_boot.img' -o stock/vendor_boot.img
-          curl -fL --retry 5 --retry-all-errors 'https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor/boot.img' -o stock/boot.img
-          curl -fL --retry 5 --retry-all-errors 'https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor/vendor_dlkm_a.img' -o stock/vendor_dlkm_a.img
-          curl -fL --retry 5 --retry-all-errors 'https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor/system_dlkm_a.img' -o stock/system_dlkm_a.img
           echo '06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img' | sha256sum -c -
-          echo '6523e513a40f9f392ce0a88bf8f95352fd78915421c6b401877690f7e8b760d3  stock/boot.img' | sha256sum -c -
           test -s intermediate/vendor_boot.img
       - name: Fetch only mkbootimg source project (no full source sync or compilation)
         run: |
@@ -64,46 +60,6 @@ jobs:
           chmod +x mkbootimg
           echo "TWRP_MKBOOTIMG_DIR=$GITHUB_WORKSPACE/twrp-tools/system/tools/mkbootimg" >> "$GITHUB_ENV"
           echo "TWRP_MKBOOTIMG_WRAPPER=$GITHUB_WORKSPACE/twrp-tools/mkbootimg" >> "$GITHUB_ENV"
-      - name: Audit stock kernel and alternate module partitions
-        run: |
-          set -euo pipefail
-          python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img | tee stock/vendor-boot-kernel-audit.txt
-          KERNEL_RELEASE="$(awk '/^kernel:/ {print $2; exit}' stock/vendor-boot-kernel-audit.txt)"
-          echo "Exact stock kernel release: $KERNEL_RELEASE"
-          mkdir -p stock/mounts stock/extracted
-          for image in vendor_dlkm_a system_dlkm_a; do
-            src="stock/"$image".img"
-            raw="$src"
-            magic="$(od -An -tx1 -N4 "$src" | tr -d ' \n')"
-            if [ "$magic" = "3aff26ed" ]; then
-              raw="stock/"$image".raw.img"
-              simg2img "$src" "$raw"
-            fi
-            dest="stock/extracted/"$image
-            mkdir -p "$dest"
-            erofs_magic="$(od -An -tx1 -j 1024 -N4 "$raw" | tr -d ' \n')"
-            ext4_magic="$(od -An -tx1 -j 1080 -N2 "$raw" | tr -d ' \n')"
-            if [ "$erofs_magic" = "e2e1f5e0" ]; then
-              sudo mount -t erofs -o loop,ro "$raw" "$dest"
-              find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 | while IFS= read -r -d '' module; do
-                printf '%s: ' "$module"
-                modinfo -F vermagic "$module" 2>/dev/null || true
-              done | sort -u > "stock/"$image".vermagic.txt"
-              sudo umount "$dest"
-            elif [ "$ext4_magic" = "53ef" ]; then
-              debugfs -R "rdump /lib/modules $dest" "$raw" >/dev/null
-            else
-              echo "Unknown filesystem in $raw; EROFS magic=$erofs_magic ext4 magic=$ext4_magic"
-              exit 1
-            fi
-            find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 | while IFS= read -r -d '' module; do
-              printf '%s: ' "$module"
-              modinfo -F vermagic "$module" 2>/dev/null || true
-            done | sort -u > "stock/"$image".vermagic.txt"
-            echo "=== $image module vermagic ==="
-            cat "stock/"$image".vermagic.txt"
-            echo "module files: $(find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) | wc -l)"
-          done
       - name: Add root init.rc to the preserved recovery CPIO
         run: |
           set -euo pipefail
