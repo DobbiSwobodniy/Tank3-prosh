@@ -1,0 +1,1 @@
+30b41445d9b42ca5e7a7f2275a303406ca3eea0f0d1618493e0ee17b5bdd6cf6  out/vendor_boot-TANK3-TWRP16.img
