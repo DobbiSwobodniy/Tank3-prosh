@@ -7,6 +7,7 @@ on:
     paths:
       - 'device/oblue/TANK3/**'
       - 'tools/graft_vendor_boot.py'
+      - 'tools/patch_recovery_init_cpio.py'
       - 'tools/audit_stock_pair.py'
       - 'tools/patch_tank3_trustkernel.py'
       - '.github/workflows/build-tank3-twrp16.yml'
@@ -149,11 +150,16 @@ jobs:
           path: twrp/out/target/product/TANK3/vendor_boot.img
           if-no-files-found: error
           retention-days: 30
+      - name: Patch recovery init CPIO (Android 16)
+        run: |
+          set -euo pipefail
+          python3 tools/patch_recovery_init_cpio.py --built twrp/out/target/product/TANK3/vendor_boot.img --unpack-tool twrp/system/tools/mkbootimg/unpack_bootimg.py --work out/recovery-init-patch --mkbootimg twrp/out/host/linux-x86/bin/mkbootimg
+          test -s out/recovery-init-patch/vendor_boot.patched.img
       - name: Graft and validate recovery fragment
         run: |
           set -euo pipefail
           mkdir -p out
-          python3 tools/graft_vendor_boot.py --stock stock/vendor_boot.img --built twrp/out/target/product/TANK3/vendor_boot.img --output out/vendor_boot-TANK3-TWRP16.img --unpack-tool twrp/system/tools/mkbootimg/unpack_bootimg.py --mkbootimg twrp/out/host/linux-x86/bin/mkbootimg --partition-size 67108864
+          python3 tools/graft_vendor_boot.py --stock stock/vendor_boot.img --built out/recovery-init-patch/vendor_boot.patched.img --output out/vendor_boot-TANK3-TWRP16.img --unpack-tool twrp/system/tools/mkbootimg/unpack_bootimg.py --mkbootimg twrp/out/host/linux-x86/bin/mkbootimg --partition-size 67108864
           sha256sum out/vendor_boot-TANK3-TWRP16.img | tee out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
