@@ -19,14 +19,9 @@ Android 16, TWRP 3.7.1 as the RECOVERY ramdisk fragment in vendor_boot v4.
 - The stock recovery CPIO in the recovered source package contains the fstab
   and this recovery init rc, but no KeyMint/TrustKernel daemon, HAL libraries,
   or trusted-application payloads.
-- The earlier FBE preparation report specifically identified
-  `/vendor/bin/teed`, the `vendor.keymint-trustkernel` service definition,
-  Android 16 KeyMint/TrustKernel HAL binaries and init rc, and TrustKernel
-  TA/RPMB support files as missing inputs.
-- The available Library package contains device-tree sources and boot-related
-  images, but no matching Android 16 `super.img` or extracted `vendor.img`.
-  The `system_dlkm_a.img` and `vendor_dlkm_a.img` files alone do not provide
-  the vendor KeyMint HAL and TrustKernel userspace payload.
+- The earlier FBE preparation report marked the vendor TrustKernel payload
+  missing because it had not yet been extracted from the firmware release.
+  That finding is superseded by the successful release audit below.
 
 ## Correct repair path — preserve encryption
 
@@ -75,3 +70,66 @@ display, touch, ADB, partition mounts and FBE decryption have all been tested.
 
 **Never disable TrustKernel/KeyMint, weaken FBE, or format `/data` as a
 workaround.**
+
+
+## Matching Android 16 vendor payload — extracted and verified (2027-01-01)
+
+The matching NON-EEA firmware is available in the repository owner's
+`DobbiSwobodniy/Tank3` GitHub release `V16.0.0_vendor` (release name
+"Tank 3 Pro Android 16_none EEA - Vendor Files"). The release includes
+`vendor_a.img` (1,412,968,448 bytes), `tee.img` (1,132,032 bytes),
+`vendor_dlkm_a.img`, `system_dlkm_a.img`, `system_ext_a.img`,
+and the matching `vendor_boot.img`.
+
+The read-only GitHub Actions crypto audit completed successfully:
+run #17, run ID `53172932660`, artifact
+`TANK3-Android16-crypto-audit` (artifact ID `18414398518`).
+Verified image hashes:
+
+- `vendor_a.img`: `02b42931bb7a5fb04b78285684e9a8ffeccd548dbe434bba47534e410e38a36e`
+- `tee.img`: `9ea8ddcc9cd1ecc1aba02108f8f3c396a438b42a3c19b4eba67721e46f98d6cd`
+
+The EROFS vendor image contains the matching Android 16 TrustKernel payload:
+
+- `/vendor/bin/teed`, `tlcrpmb_gp`, and the stock `migrate_tee_data`
+  helper (the recovery port deliberately does **not** run the migration helper).
+- AIDL KeyMint 4.0 service
+  `android.hardware.security.keymint@4.0-service.trustkernel` and AIDL
+  Gatekeeper service `android.hardware.gatekeeper-service.trustkernel`.
+- Matching `libkeymint.so`, `libgatekeeper.so`, `libkmsetkey.so`,
+  `libteec.so`, `libTEECommon.so`, KeyMint NDK interfaces and the
+  vendor-side ELF dependency closure.
+- The original TrustKernel TA store under `/vendor/app/t6`, configuration
+  under `/vendor/etc/t6`, init rc files, and AIDL VINTF manifests.
+- The stock ueventd permissions for `/dev/tkcore_admin`,
+  `/dev/tkcore_client`, `/dev/tkcoredrv`, `/dev/rpmb0`, and
+  `/dev/mmcblk0rpmb`.
+
+The matching vendor_boot v4 PLATFORM fragment contains 214 modules with
+vermagic `6.12.81-android16-6-gca5766f3795d-4k`. It includes
+`tkcore.ko`, `tkcore_drv.ko`, `rpmb.ko`, `rpmb-mtk.ko`,
+`mcDrvModule.ko`, and the UFS modules. The recorded `modules.dep`
+dependency closure confirms that `tkcore_drv.ko` depends on `tkcore.ko`,
+and `rpmb-mtk.ko` requires the listed RPMB/UFS/platform modules. The
+device tree already requests these stock modules through
+`TW_LOAD_VENDOR_MODULES` and enables vendor_boot module loading.
+
+## Recovery-side corrections made after the vendor audit
+
+- The recovery init now creates mount-point directories before mounting
+  the existing persist/protect1/nvcfg partitions.
+- It waits for the matching vendor executables, TA store/configuration,
+  TrustKernel and RPMB device nodes before starting `teed`.
+- It applies the stock ueventd owner/group/mode to the TrustKernel and RPMB
+  device nodes, since recovery may not import the vendor ueventd rules.
+- KeyMint and Gatekeeper service restart semantics now match the stock
+  services; neither is marked `oneshot`.
+- `migrate_tee_data` remains excluded. No persistent TEE partition is
+  formatted, migrated, or rewritten.
+
+The crypto audit establishes that the correct vendor binaries and secure-world
+payload exist; it does **not** establish runtime operation in TWRP. Remaining
+checks are physical recovery boot, successful `/vendor` first-stage mount,
+linker resolution, device-node availability, `teed` readiness, AIDL KeyMint
+registration, and a real metadata-keyed `/data` decrypt test. Do not claim
+decryption support until those checks pass.
