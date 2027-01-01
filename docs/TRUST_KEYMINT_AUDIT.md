@@ -1,87 +1,77 @@
-# TrustKernel / KeyMint audit — TANK_3 Android 16
+# TrustKernel / KeyMint integration — TANK_3 Android 16
 
-Status: **investigation required; no Trust/KeyMint fix is claimed yet**.
+Status: **crypto support is enabled in the device configuration; vendor secure-world integration is not yet present or verified. Do not disable it.**
 
 Target: Unihertz Tank 3 Pro (TANK_3), MediaTek MT6895 / Dimensity 8200,
-Android 16, TWRP 3.7.1 integrated as the RECOVERY ramdisk fragment in
-vendor_boot v4.
+Android 16, TWRP 3.7.1 as the RECOVERY ramdisk fragment in vendor_boot v4.
 
-## What the repository currently proves
+## Verified findings from the recovered v5 source package
 
-The current porting README identifies matching Android 16 TrustKernel/KeyMint
-integration as a blocker for FBE decryption. The repository currently does not
-contain the device recovery makefiles, recovery init rc set, fstab, or a
-complete source tree needed to safely change Trust/KeyMint build flags. Therefore
-this audit deliberately does **not** invent or toggle `TW_USE_KEYMASTER`,
-`TW_INCLUDE_CRYPTO`, or device-specific service properties.
+- `BoardConfig.mk` already sets `TW_INCLUDE_CRYPTO := true`,
+  `TW_INCLUDE_CRYPTO_FBE := true`, `TW_INCLUDE_FBE_METADATA_DECRYPT := true`,
+  and `TW_USE_FSCRYPT_POLICY := 2`. These settings must remain enabled.
+- The recovery fstab uses F2FS metadata-keyed FBE with
+  `fileencryption=aes-256-xts:aes-256-cts:v2` and
+  `keydirectory=/metadata/vold/metadata_encryption`. The unverified
+  `+inlinecrypt_optimized` extension is not required for the initial port.
+- The recovery-specific `init.recovery.mt6895.rc` currently configures USB
+  only. It does not start a TrustKernel/TEE daemon or a KeyMint/Keymaster HAL.
+- The stock recovery CPIO in the recovered source package contains the fstab
+  and this recovery init rc, but no KeyMint/TrustKernel daemon, HAL libraries,
+  or trusted-application payloads.
+- The earlier FBE preparation report specifically identified
+  `/vendor/bin/teed`, the `vendor.keymint-trustkernel` service definition,
+  Android 16 KeyMint/TrustKernel HAL binaries and init rc, and TrustKernel
+  TA/RPMB support files as missing inputs.
+- The available Library package contains device-tree sources and boot-related
+  images, but no matching Android 16 `super.img` or extracted `vendor.img`.
+  The `system_dlkm_a.img` and `vendor_dlkm_a.img` files alone do not provide
+  the vendor KeyMint HAL and TrustKernel userspace payload.
+
+## Correct repair path — preserve encryption
+
+1. Obtain the exact Android 16 `super.img` matching build
+   `BP2A.250605.031.A3 / V01.00.02` (or its matching extracted `vendor.img`
+   plus any required `system_ext` image). Do not substitute Android 15 files.
+2. Extract the logical partitions and inventory the matching vendor/system_ext
+   VINTF manifests, KeyMint service declarations, init rc files, binaries,
+   shared libraries and their full `DT_NEEDED` dependency closure.
+3. Identify the TrustKernel daemon/client libraries, TEE device nodes,
+   trusted-application files and RPMB/secure-storage dependencies from that
+   same firmware set.
+4. Integrate the required files into the recovery ramdisk with their original
+   paths, ownership, permissions and SELinux labels; add the exact service
+   startup definitions and required mounts/device-node setup. Do not guess
+   service instance names or copy Android 15 blobs.
+5. Verify the HAL interface/version against the firmware's VINTF declarations
+   and test the daemon/HAL startup in recovery before testing FBE key
+   acquisition. Preserve the existing crypto build flags and metadata-keyed
+   fstab configuration.
+6. Confirm on-device `/data` decryption without formatting userdata. Keep
+   stock boot, vendor_boot, dtbo, vbmeta and scatter files available.
 
 ## Separate components — do not conflate them
 
 - **TEE / TrustZone**: secure-world execution and vendor trusted applications.
 - **TrustKernel**: MediaTek/vendor trusted-execution integration and its
   device-specific services, libraries, kernel interfaces and TA dependencies.
-- **KeyMint / Keymaster HAL**: Android keystore key operations, commonly exposed
-  through a vendor AIDL or legacy HIDL service depending on the firmware.
+- **KeyMint / Keymaster HAL**: Android keystore key operations, exposed through
+  the firmware's declared AIDL or legacy HIDL interface.
 - **Gatekeeper**: credential verification; it is not a substitute for KeyMint.
 - **TWRP Trust**: TWRP's own trust/verification UI and policy code. It is not
-  itself the MediaTek TEE or the Android KeyMint HAL.
+  the MediaTek TEE or Android KeyMint HAL.
 
-A missing or incompatible vendor secure-world dependency can break credential
-or FBE key acquisition. It does not, by itself, prove the cause of an early
-recovery hang. A hang before TWRP UI can instead be init/service ordering,
-missing shared libraries, linker namespace, kernel/module mismatch, or a
-ramdisk/bootconfig issue.
+A missing secure-world dependency can prevent credential/FBE key acquisition.
+It does not alone prove the cause of an early recovery hang; init ordering,
+linker failures, kernel/module mismatch or ramdisk/bootconfig issues must be
+diagnosed separately.
 
-## Required source/firmware audit
+## Runtime validation
 
-Use the exact Android 16 firmware matching the device build. Record hashes and
-build fingerprints before copying anything.
+After recovery boots, inspect `/tmp/recovery.log`, `/sys/fs/pstore/*`,
+service startup failures, linker errors, VINTF declarations, TEE device-node
+access and TA loading. A fixed image is not established until physical boot,
+display, touch, ADB, partition mounts and FBE decryption have all been tested.
 
-1. Inventory vendor and system_ext components:
-   - KeyMint/Keymaster AIDL or HIDL service declarations and VINTF manifests.
-   - KeyMint/Keymaster and Gatekeeper service binaries and init rc files.
-   - HAL implementation libraries and their complete `DT_NEEDED` dependencies.
-   - TrustKernel/TEE client libraries, daemon(s), TA files and firmware
-     references; note RPMB and secure-storage requirements.
-2. Compare recovery's available libraries and init scripts with the stock
-   Android 16 vendor image. Do not copy Android 15 binaries into Android 16.
-3. Check service interface/version/instance names against the matching VINTF
-   manifest. Check that the recovery init environment can actually start the
-   service and access required device nodes.
-4. Check kernel dependencies: matching kernel build ID, required modules,
-   device nodes, SELinux policy and permissions. A module built for a different
-   kernel build ID must not be treated as compatible.
-5. Check FBE separately: exact fstab flags, metadata encryption, KeyMint
-   interface, Gatekeeper/credential path and TEE dependencies. Do not weaken
-   encryption or format `/data` as a diagnostic shortcut.
-
-## Runtime evidence to collect on device
-
-After recovery boots (or from pstore after a failed attempt), collect:
-
-- `/tmp/recovery.log`
-- `/sys/fs/pstore/*`
-- init/service failure messages from the recovery log or kernel log
-- available service list and VINTF declarations
-- linker errors such as missing `lib*` dependencies
-- errors opening TEE/TrustKernel device nodes or loading trusted applications
-
-Redact serial numbers and other unique identifiers before publishing logs.
-
-## Decision matrix
-
-| Evidence | Likely area | Safe next action |
-|---|---|---|
-| TWRP UI starts, /data remains encrypted | KeyMint/FBE/TEE/fstab | Trace key acquisition and exact vendor HAL dependencies |
-| KeyMint service fails to start | init/VINTF/library/device-node mismatch | Fix only the missing matching Android 16 dependency |
-| TEE client cannot open device node | kernel config/module/permissions/TEE driver | Compare stock kernel and module interfaces |
-| Recovery hangs before UI with init errors | ramdisk/init/service ordering | Fix the first fatal init or linker error; do not assume Trust is responsible |
-| No relevant Trust/KeyMint errors | Cause not established | Continue boot, display, touch, USB/ADB and module diagnostics |
-
-## Flashing gate
-
-Do not publish or flash an image as fixed based only on static configuration
-checks. Require a successful physical boot and explicit tests for display,
-touch, ADB, partition mounts, FBE decryption and backup/restore. Preserve stock
-boot, vendor_boot, dtbo, vbmeta and scatter files. Never format userdata during
-this investigation.
+**Never disable TrustKernel/KeyMint, weaken FBE, or format `/data` as a
+workaround.**
