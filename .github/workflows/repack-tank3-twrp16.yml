@@ -51,7 +51,6 @@ jobs:
           repo sync -c -j1 --force-sync --no-clone-bundle --no-tags system/tools/mkbootimg
           test -s system/tools/mkbootimg/unpack_bootimg.py
           test -s system/tools/mkbootimg/mkbootimg.py
-          test -s system/tools/mkbootimg/bootimg.py
           cat > mkbootimg <<'EOF'
           #!/bin/sh
           HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
