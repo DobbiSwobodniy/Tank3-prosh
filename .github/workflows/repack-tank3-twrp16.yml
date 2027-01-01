@@ -84,7 +84,12 @@ jobs:
             erofs_magic="$(od -An -tx1 -j 1024 -N4 "$raw" | tr -d ' \n')"
             ext4_magic="$(od -An -tx1 -j 1080 -N2 "$raw" | tr -d ' \n')"
             if [ "$erofs_magic" = "e2e1f5e0" ]; then
-              fsck.erofs --extract="$dest" "$raw"
+              sudo mount -t erofs -o loop,ro "$raw" "$dest"
+              find "$dest" -type f \( -name '*.ko' -o -name '*.ko.xz' -o -name '*.ko.zst' \) -print0 | while IFS= read -r -d '' module; do
+                printf '%s: ' "$module"
+                modinfo -F vermagic "$module" 2>/dev/null || true
+              done | sort -u > "stock/"$image".vermagic.txt"
+              sudo umount "$dest"
             elif [ "$ext4_magic" = "53ef" ]; then
               debugfs -R "rdump /lib/modules $dest" "$raw" >/dev/null
             else
