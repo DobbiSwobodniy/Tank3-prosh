@@ -74,7 +74,7 @@ jobs:
             --stock stock/vendor_boot.img \
             --built intermediate/vendor_boot.img \
             --output out/vendor_boot-TANK3-TWRP16.img \
-            --unpack-tool host-tools/unpack_bootimg.py \
+            --unpack-tool twrp-tools/system/tools/mkbootimg/unpack_bootimg.py \
             --mkbootimg twrp-tools/mkbootimg \
             --partition-size 67108864
           sha256sum out/vendor_boot-TANK3-TWRP16.img | tee out/SHA256SUMS.txt
