@@ -15,6 +15,10 @@ def patch_init(root, all_names):
     # Do not import an RC file that is not shipped in any vendor_boot ramdisk fragment.
     missing_imports = re.findall(r"^\s*import\s+(/[^\s#]+)", text, re.M)
     for imported in missing_imports:
+        # Keep property-expanded imports (for example ${ro.hardware}): init
+        # resolves these at runtime, so literal archive-name lookup is invalid.
+        if "${" in imported:
+            continue
         rel = imported.lstrip("/")
         if rel not in all_names:
             text = re.sub(r"^\s*import\s+" + re.escape(imported) + r"\s*(?:#.*)?\n", "", text, flags=re.M)
