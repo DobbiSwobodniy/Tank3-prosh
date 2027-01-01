@@ -1,0 +1,82 @@
+name: Repack TWRP 16 — Tank 3 Pro (no build)
+on:
+  workflow_dispatch:
+  push:
+    branches: [twrp-android16-port]
+    paths:
+      - '.github/workflows/repack-tank3-twrp16.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: tank3-twrp16-repack
+  cancel-in-progress: false
+jobs:
+  repack:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: twrp-android16-port
+      - name: Install repack dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 cpio lz4 unzip
+      - name: Download preserved intermediate vendor_boot from build #60
+        uses: actions/download-artifact@v4
+        with:
+          name: TANK3-TWRP16-intermediate-vendor_boot
+          run-id: 53057325610
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: intermediate
+      - name: Download and verify stock Android 16 vendor_boot
+        run: |
+          set -euo pipefail
+          mkdir -p stock
+          curl -fL --retry 5 --retry-all-errors 'https://github.com/DobbiSwobodniy/Tank3/releases/download/V16.0.0_vendor/vendor_boot.img' -o stock/vendor_boot.img
+          echo '06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c  stock/vendor_boot.img' | sha256sum -c -
+          test -s intermediate/vendor_boot.img
+      - name: Fetch only mkbootimg host scripts (no Android/TWRP compilation)
+        run: |
+          set -euo pipefail
+          mkdir -p host-tools
+          BASE='https://raw.githubusercontent.com/TWRP-Test/platform_system_tools_mkbootimg/twrp-16.0'
+          curl -fL --retry 3 "$BASE/unpack_bootimg.py" -o host-tools/unpack_bootimg.py
+          curl -fL --retry 3 "$BASE/mkbootimg.py" -o host-tools/mkbootimg.py
+          curl -fL --retry 3 "$BASE/bootimg.py" -o host-tools/bootimg.py
+          cat > host-tools/mkbootimg <<'EOF'
+          #!/bin/sh
+          HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+          exec python3 "$HERE/mkbootimg.py" "$@"
+          EOF
+          chmod +x host-tools/mkbootimg
+          python3 host-tools/unpack_bootimg.py --help >/dev/null
+          python3 host-tools/mkbootimg.py --help >/dev/null
+      - name: Add root init.rc to the preserved recovery CPIO
+        run: |
+          set -euo pipefail
+          PYTHONPATH=tools python3 tools/patch_recovery_init_cpio.py \
+            --built intermediate/vendor_boot.img \
+            --unpack-tool host-tools/unpack_bootimg.py \
+            --work work/patch
+      - name: Graft recovery into stock vendor_boot and validate
+        run: |
+          set -euo pipefail
+          python3 tools/graft_vendor_boot.py \
+            --stock stock/vendor_boot.img \
+            --built intermediate/vendor_boot.img \
+            --output out/vendor_boot-TANK3-TWRP16.img \
+            --unpack-tool host-tools/unpack_bootimg.py \
+            --mkbootimg host-tools/mkbootimg \
+            --partition-size 67108864
+          sha256sum out/vendor_boot-TANK3-TWRP16.img | tee out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TANK3-TWRP16-repacked-vendor_boot
+          path: |
+            out/vendor_boot-TANK3-TWRP16.img
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
