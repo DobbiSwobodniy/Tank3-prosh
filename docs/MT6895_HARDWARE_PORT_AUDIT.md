@@ -6,13 +6,14 @@ TWRP source line: TWRP 3.7.1-16 (TWRP-Test/platform_manifest_twrp_aosp, branch t
 
 This document records device-specific evidence extracted from the Android 16 stock images and distinguishes it from assumptions borrowed from other MT6895 devices.
 
-## Stock boot architecture
+## Stock boot architecture and pair selection
 
-- `boot.img` is header v4 and contains the kernel; its SHA-256 in the recovered stock package is `18afbcbe0a8fc44bac4369d67646b8f6778e0b2378ae5e934d82ac0d34e8f0ef`.
-- Kernel release: `6.12.81-android16-6-g9d97702e6839-ab15827451-4k`.
-- `vendor_boot.img` is header v4, 64 MiB, and carries the PLATFORM and RECOVERY ramdisk fragments plus DTB and bootconfig. SHA-256: `06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c`.
-- The PLATFORM fragment contains 214 `.ko` files. Their recorded vermagic is `6.12.81-android16-6-gca5766f3795d-4k SMP preempt mod_unload modversions aarch64`.
-- The kernel build ID (`g9d977...`) and module build ID (`gca576...`) differ. This is a hard blocker for loading these modules until the actual phone's kernel and the exact matching vendor_boot pair are confirmed. Do not edit vermagic or substitute modules from another build.
+- The Library boot.img has SHA-256 `18afbcbe0a8fc44bac4369d67646b8f6778e0b2378ae5e934d82ac0d34e8f0ef` and kernel release `6.12.81-android16-6-g9d97702e6839-ab15827451-4k`.
+- The same Library archive vendor_boot.img is header v4, 64 MiB, and carries the PLATFORM and RECOVERY ramdisk fragments plus DTB and bootconfig. SHA-256: `06c996cdb12d48f109d293489b7398cea441af35a2f191203c8d41a79a295f1c`.
+- The PLATFORM fragment contains 214 .ko files. Their recorded vermagic is `6.12.81-android16-6-gca5766f3795d-4k SMP preempt mod_unload modversions aarch64`.
+- Those two Library files are not a matching kernel/module pair. Do not load those modules with that Library boot.img, patch vermagic, or silently substitute modules from another build.
+- The controlled build workflow instead downloads the canonical V16.0.0_vendor release boot image and checks its SHA-256 `6523e513a40f9f392ce0a88bf8f95352fd78915421c6b401877690f7e8b760d3` before auditing it against the same vendor_boot hash above. The release boot image is a different file from the Library boot.img. A passing pair audit is required before packaging; until that workflow audit actually passes, ABI compatibility is unconfirmed.
+- The source-port packaging preserves the stock PLATFORM fragment, DTB and bootconfig byte-for-byte. The recovery tree must not copy or separately load a second set of .ko files.
 
 ## Display and touch evidence from the stock DTBO
 
@@ -28,6 +29,8 @@ The stock PLATFORM fragment includes the following relevant modules:
 - The panel module declares `HX_ILI7807S_tp.ko` and MediaTek DRM/panel-extension components as dependencies.
 
 This identifies the Ilitek touch driver as `HX_ILI7807S_tp.ko`. The panel compatible string is shared by several panel-driver variants in the vendor module set, so the exact active panel variant still needs confirmation from the live phone (`dmesg`/`/proc/modules`) before whitelisting only one panel module. For the first source-port milestone, preserve the complete stock PLATFORM fragment and do not trim its module set.
+
+The stock `modules.load` already contains both `HX_ILI7807S_tp.ko` and `panel-HX_ILI7807S.ko`, plus the MediaTek DRM and display dependencies. This is why the correct integration is to retain the complete, matching PLATFORM fragment rather than inject isolated modules into the RECOVERY fragment.
 
 ## Filesystem and removable storage
 
@@ -52,9 +55,10 @@ This is not legacy `encryptable=footer`. A correct fstab is not enough to decryp
 
 A public iQOO Z8 / PD2314 project is useful as a same-SoC MT6895 reference for panel/touch module analysis and recovery init conventions. It is not a Tank 3 Pro device tree. Do not transplant its Vivo/Trustonic-specific binaries, service names, partition layout, boot images, or FBE implementation. Tank3's own DTBO, stock fstab, TrustKernel components and boot images remain authoritative.
 
-## Current concrete change
+## Current concrete changes
 
 - Corrected the active TWRP microSD uevent glob from the vendor first-stage value to the exact stock recovery value.
 - Identified the Tank3 DTBO's touch compatible and its matching stock kernel module.
-- Recorded the kernel/module build-ID mismatch as a stop condition for module loading.
+- Confirmed that the Library boot.img and vendor_boot.img are not an ABI-matched pair; the workflow is pinned to a different canonical release boot.img hash and must pass its pair audit.
+- Removed the unsupported/ambiguous `TW_LOAD_VENDOR_BOOT_MODULES` setting. Stock PLATFORM modules are retained as a whole; no duplicate recovery-side module load is configured.
 - No image has been built or declared bootable by this audit.
