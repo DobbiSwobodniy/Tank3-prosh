@@ -24,7 +24,7 @@ def fdt_compatibles(blob):
         token = struct.unpack_from(">I", blob, pos)[0]
         pos += 4
         if token == 1:  # FDT_BEGIN_NODE
-            z = blob.find(b"\\0", pos, end)
+            z = blob.find(b"\0", pos, end)
             if z < 0:
                 raise ValueError("unterminated FDT node name")
             name = blob[pos:z].decode("utf-8", "replace")
@@ -40,13 +40,13 @@ def fdt_compatibles(blob):
             pos += 8
             if nameoff >= len(strings) or pos + length > end:
                 raise ValueError("invalid FDT property bounds")
-            name_end = strings.find(b"\\0", nameoff)
+            name_end = strings.find(b"\0", nameoff)
             if name_end < 0:
                 raise ValueError("unterminated FDT property name")
             prop = strings[nameoff:name_end].decode("ascii", "replace")
             value = blob[pos:pos + length]
             if prop == "compatible":
-                vals = [x.decode("utf-8", "replace") for x in value.split(b"\\0") if x]
+                vals = [x.decode("utf-8", "replace") for x in value.split(b"\0") if x]
                 found.append(("/" + "/".join(x for x in stack if x), vals))
             pos = (pos + length + 3) & ~3
         elif token == 4:  # FDT_NOP
