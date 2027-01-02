@@ -97,6 +97,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img
+      - name: Audit panel and touch compatibles from uploaded DTBO
+        run: |
+          set -euo pipefail
+          python3 tools/audit_dtbo_compatibles.py stock/dtbo.img
       - name: Preserve uploaded input inventory
         uses: actions/upload-artifact@v4
         with:
