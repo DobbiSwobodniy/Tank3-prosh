@@ -3,30 +3,34 @@
 Target: Unihertz Tank 3 Pro / TANK_3 / MediaTek MT6895 / Android 16.
 Recovery format: vendor_boot v4 RECOVERY fragment. The stock kernel remains in boot.img.
 
-## Build method
+## Device-specific porting work
 
-This port is built from the TWRP 16.0 source manifest:
+- Device tree is based on the Tank 3 Pro stock Android 16 boot layout, not an image from an earlier recovery build.
+- DTBO evidence identifies the active touch compatible as `tchip,ilitek`; the stock PLATFORM module set contains `HX_ILI7807S_tp.ko`.
+- The DTBO panel compatible is `xingliang,ft8719,vdo`; the stock module set contains `panel-HX_ILI7807S.ko`. The exact panel variant still requires confirmation on the live device.
+- The stock PLATFORM fragment already contains the touch, panel, MediaTek DRM and UFS/RPMB modules. Preserve this complete fragment from the matching stock vendor_boot; do not copy modules into the new recovery fragment or rewrite vermagic.
+- The TWRP microSD uevent path is taken from the stock recovery fstab: `/devices/platform/soc/11240000.mmc*`.
+- A recovery-only TrustKernel init hook is staged and imported, but all TrustKernel services remain disabled until the exact Android 16 vendor payload and KeyMint/TEE operation are verified.
+- `/data` remains intentionally absent from the boot-test fstab and crypto remains disabled. Android 16 uses F2FS metadata-keyed FBE; a correct fstab alone does not provide decryption.
+
+## Source build and packaging method
+
+This port uses the TWRP 16.0 source manifest:
 `https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git`, branch `twrp-16.0`.
 
-The build must compile the recovery binary and device-specific ramdisk from source using:
-- `device/oblue/TANK3`
-- `twrp_TANK3-bp2a-eng`
-- `mka vendorbootimage`
+The device-specific source tree is `device/oblue/TANK3`; product lunch target is `twrp_TANK3-bp2a-eng`.
+The source build produces a fresh TWRP RECOVERY fragment. Packaging retains the matching stock PLATFORM fragment, DTB and bootconfig from the Android 16 vendor_boot v4 image.
 
-No previously generated Actions image or artifact is an input to this port. In particular, do not use or graft any image from a prior Actions run. The workflow's only recovery input is the fresh output of the TWRP source build.
+No previously generated Actions image or artifact is an input to this port. In particular, do not graft any image from a prior Actions run.
 
-## Android 16 device integration
+## Stock pair validation
 
-- Stock boot/vendor_boot v4 pair is downloaded from the Tank3 Android 16 V16.0.0_vendor release and SHA-256 checked.
-- The workflow audits kernel and PLATFORM module ABI before packaging.
-- The exact stock DTB is extracted and hash-checked before being included in the device build.
-- The final image preserves the stock PLATFORM fragment, DTB and bootconfig, and inserts the freshly compiled TWRP RECOVERY fragment.
-- `/data` encryption/decryption is intentionally not enabled in the initial bring-up. First validate boot, display, touch, ADB, partition discovery and reboot. Never format userdata.
+- The canonical `V16.0.0_vendor` release boot.img is pinned by SHA-256 in the workflow and must be audited against the pinned stock vendor_boot.img before packaging.
+- A separate Library boot.img has a different hash and a different kernel release from the modules in the Library vendor_boot. Do not treat those two Library files as a matched pair.
+- The workflow now runs a static device-tree integration validator before the source build.
 
-## Build status
+## Current status
 
-Source configuration is prepared. A successful source compilation and a physical boot test are still required before an image can be called working or safe to flash.
+Device-specific source integration is being refined. A successful source compilation, structural image validation and physical boot test are still required before an image can be called working or safe to flash.
 
-## Run
-
-GitHub Actions → **Build TWRP 16 — Tank 3 Pro** → **Run workflow**.
+First physical test must validate boot, display, touch, ADB, partition discovery and reboot. Do not format userdata or metadata.
