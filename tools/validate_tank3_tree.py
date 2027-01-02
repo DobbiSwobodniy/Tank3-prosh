@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static safety checks for the Tank 3 Pro Android 16 TWRP device tree."""
 from pathlib import Path
-import argparse, re
+import argparse
 
 def require(ok, message):
     if not ok:
@@ -28,7 +28,7 @@ def main():
     require('init.recovery.trustkernel.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.trustkernel.rc' in device, 'TrustKernel hook is not staged in recovery ramdisk')
     require('import /init.recovery.trustkernel.rc' in init, 'TrustKernel hook is not imported')
     require('disabled' in tk and 'sys.twrp.trustkernel.prepare=1' in tk, 'TrustKernel services must remain explicitly gated')
-    require(re.search(r'(?im)^\\s*(?:exec.*\\bmkfs\\b|format\\b|migrate_tee_data\\b)', tk) is None, 'unsafe TEE migration or format command found')
+    active_tk = [line.strip() for line in tk.splitlines() if line.strip() and not line.lstrip().startswith('#')]\n    require(not any(line.startswith('format ') or 'mkfs' in line or line.startswith('migrate_tee_data ') for line in active_tk), 'unsafe TEE migration or format command found')
     require('/devices/platform/soc/11240000.mmc*' in fstab, 'stock recovery microSD uevent path missing')
     require('/metadata' in fstab and '/data' not in fstab, 'boot-only fstab must expose metadata but not mount encrypted userdata')
     require('TW_INCLUDE_CRYPTO := false' in board, 'FBE must remain disabled until KeyMint/TEE validation')
