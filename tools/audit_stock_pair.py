@@ -41,7 +41,9 @@ def cpio_entries(raw):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--boot"); p.add_argument("--vendor-boot",required=True)
-    p.add_argument("--partition-size",type=int,default=67108864); a=p.parse_args()
+    p.add_argument("--partition-size",type=int,default=67108864)
+    p.add_argument("--allow-module-mismatch", action="store_true", help="continue an experimental build despite kernel/module ABI mismatch")
+    a=p.parse_args()
     boot=Path(a.boot).read_bytes() if a.boot else None; vb=Path(a.vendor_boot).read_bytes()
     if boot is not None: print("boot SHA256:",sha(a.boot))
     else: print("boot.img not supplied; kernel pairing remains unverified")
@@ -91,8 +93,12 @@ def main():
         if not module_releases:
             raise SystemExit("FAIL: no PLATFORM module vermagic values found")
         if module_releases != {kernel_release}:
-            raise SystemExit("FAIL: boot kernel/module ABI mismatch: kernel=" + kernel_release +
-                             "; PLATFORM module releases=" + ", ".join(sorted(module_releases)))
-        print("PASS: boot kernel release matches every PLATFORM module vermagic release")
+            message = "boot kernel/module ABI mismatch: kernel=" + kernel_release + "; PLATFORM module releases=" + ", ".join(sorted(module_releases))
+            if not a.allow_module_mismatch:
+                raise SystemExit("FAIL: " + message)
+            print("WARNING: EXPERIMENTAL BUILD ONLY — " + message)
+            print("WARNING: mismatched .ko modules may be rejected; display, touch and TEE are not assured.")
+        else:
+            print("PASS: boot kernel release matches every PLATFORM module vermagic release")
     print("Audit only; no boot or decryption claim.")
 if __name__=="__main__": main()
