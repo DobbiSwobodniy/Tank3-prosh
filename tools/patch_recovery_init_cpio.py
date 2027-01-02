@@ -85,6 +85,7 @@ def patch_usb_rc(root):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--built", required=True)
+    p.add_argument("--stock", required=True, help="matching stock Android 16 vendor_boot image")
     p.add_argument("--unpack-tool", required=True)
     p.add_argument("--work", required=True)
     p.add_argument("--mkbootimg", required=True)
@@ -95,10 +96,16 @@ def main():
     frag = recovery_fragment(args, "intermediate build")
     ramdisk = Path(frag["path"]).resolve()
 
-    # Build the union of paths from every vendor_boot ramdisk fragment. This
-    # avoids treating PLATFORM-provided files as missing from RECOVERY.
+    # Also inspect the matching stock vendor_boot. Its RECOVERY fragment holds
+    # MTK-specific first-stage fstab, init hooks and vendor recovery resources
+    # which must not be lost when TWRP replaces that fragment.
+    stock_args = unpack(a.stock, work / "stock-unpacked", a.unpack_tool)
+    stock_frag = recovery_fragment(stock_args, "stock Android 16")
+    stock_ramdisk = Path(stock_frag["path"]).resolve()
+
+    # Build the union of paths from both images' ramdisk fragments.
     all_names = set()
-    for item in fragments(args):
+    for item in fragments(args) + fragments(stock_args):
         all_names.update(cpio_names(item["path"]))
 
     magic = ramdisk.read_bytes()[:4]
@@ -128,6 +135,59 @@ def main():
             shutil.copyfile(source, target)
             os.chmod(target, 0o644)
             print("Installed root init.rc from recovery-specific system init.")
+
+        # Merge stock RECOVERY-only files without overwriting TWRP's
+        # binaries, init entry points, or device-specific recovery fstab.
+        stock_magic = stock_ramdisk.read_bytes()[:4]
+        stock_raw = td / "stock-recovery.cpio"
+        if stock_magic == bytes.fromhex("02214c18"):
+            run(["lz4", "-d", "-f", str(stock_ramdisk), str(stock_raw)])
+        elif stock_ramdisk.read_bytes()[:6] in (b"070701", b"070702"):
+            shutil.copyfile(stock_ramdisk, stock_raw)
+        else:
+            raise RuntimeError(f"Unsupported stock RECOVERY compression: {stock_magic.hex()}")
+        stock_root = td / "stock-root"
+        stock_root.mkdir()
+        with stock_raw.open("rb") as src:
+            run(["cpio", "-idm", "--no-absolute-filenames"], cwd=stock_root, stdin=src, stdout=subprocess.DEVNULL)
+
+        protected = {
+            "init", "init.rc", "sbin/recovery", "sbin/twrp",
+            "system/bin/recovery", "system/bin/twrp",
+            "system/etc/recovery.fstab", "etc/recovery.fstab",
+            "recovery.fstab",
+        }
+        merged = 0
+        for base, dirs, files in os.walk(stock_root, topdown=True, followlinks=False):
+            relbase = Path(base).relative_to(stock_root)
+            targetbase = root / relbase
+            targetbase.mkdir(parents=True, exist_ok=True)
+            for name in list(dirs):
+                src_path = Path(base) / name
+                rel = (relbase / name).as_posix()
+                dst_path = root / rel
+                if src_path.is_symlink():
+                    dirs.remove(name)
+                    if rel not in protected and not dst_path.exists() and not dst_path.is_symlink():
+                        os.symlink(os.readlink(src_path), dst_path)
+                        merged += 1
+                else:
+                    dst_path.mkdir(parents=True, exist_ok=True)
+            for name in files:
+                src_path = Path(base) / name
+                rel = (relbase / name).as_posix()
+                dst_path = root / rel
+                if rel in protected or dst_path.exists() or dst_path.is_symlink():
+                    continue
+                if src_path.is_symlink():
+                    os.symlink(os.readlink(src_path), dst_path)
+                elif src_path.is_file():
+                    shutil.copy2(src_path, dst_path)
+                    os.chmod(dst_path, src_path.stat().st_mode & 0o777)
+                else:
+                    continue
+                merged += 1
+        print(f"Merged {merged} non-conflicting stock RECOVERY resources into TWRP ramdisk.")
 
         # Keep the root init script safe for boot paths that explicitly
         # select /init.rc, but also patch the actual Android second-stage
