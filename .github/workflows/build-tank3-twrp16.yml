@@ -1,9 +1,11 @@
 # Rebuild after linkerconfig recovery staging fix in device tree.
 name: Build TWRP 16 — Tank 3 Pro
 on:
-  # Manual only: device-tree porting commits must not start a build.
-  # Run workflow_dispatch only after the boot-test port is reviewed.
+  # Temporary no-op push trigger to supersede and cancel the already queued build.
   workflow_dispatch:
+  push:
+    branches: [twrp-3.7.1-android16-port]
+    paths: ['.github/workflows/build-tank3-twrp16.yml']
 permissions:
   contents: read
 concurrency:
@@ -11,6 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: ${{ false }} # no-op cancellation run; never compile
     runs-on: ubuntu-22.04
     timeout-minutes: 350
     steps:
