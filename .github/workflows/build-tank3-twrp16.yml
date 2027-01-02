@@ -111,12 +111,8 @@ jobs:
           cd twrp
           repo init -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0 --depth=1
           repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --optimized-fetch
-      - name: Connect Tank 3 Pro TrustKernel to TWRP FBE decrypt
-        run: |
-          set -euo pipefail
-          python3 tools/patch_tank3_trustkernel.py twrp/bootable/recovery/partitionmanager.cpp
-          grep -q 'TANK3_TRUSTKERNEL_BOOTSTRAP_BEGIN' twrp/bootable/recovery/partitionmanager.cpp
-          grep -q 'sys.twrp.trustkernel.data_mounted' twrp/bootable/recovery/partitionmanager.cpp
+      # FBE/TrustKernel patching is intentionally deferred until the recovery
+      # has passed physical boot, display, touch, ADB and partition checks.
       - name: Install device tree and extract DTB
         run: |
           set -euo pipefail
