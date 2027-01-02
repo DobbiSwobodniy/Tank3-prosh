@@ -1,50 +1,47 @@
-# Android 16 NON-EEA recovery fstab for Unihertz Tank 3 Pro / MT6895.
-# Standard Android fs_mgr format:
-# <src> <mount_point> <fs_type> <mount_flags> <fs_mgr_flags>
-# Dynamic partitions are logical and slot-selected as in stock fstab.mt6895.
+# TWRP recovery fstab — Unihertz Tank 3 Pro / TANK3 / MT6895 / Android 16.
+# TWRP format: <mount point> <fs type> <block device> <flags>
+# Dynamic partitions are A/B logical partitions in super.
+# Data is intentionally NOT declared in this boot-only phase: no FBE attempt.
 
-system /system erofs ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
-system /system ext4 ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
-system_ext /system_ext erofs ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
-system_ext /system_ext ext4 ro wait,slotselect,logical,first_stage_mount,avb=vbmeta_system
-vendor /vendor erofs ro wait,slotselect,logical,first_stage_mount,avb
-vendor /vendor ext4 ro wait,slotselect,logical,first_stage_mount,avb
-product /product erofs ro wait,slotselect,logical,first_stage_mount,avb
-product /product ext4 ro wait,slotselect,logical,first_stage_mount,avb
-vendor_dlkm /vendor_dlkm erofs ro wait,slotselect,logical,first_stage_mount,avb
-vendor_dlkm /vendor_dlkm ext4 ro wait,slotselect,logical,first_stage_mount,avb
-odm_dlkm /odm_dlkm erofs ro wait,slotselect,logical,first_stage_mount,avb
-odm_dlkm /odm_dlkm ext4 ro wait,slotselect,logical,first_stage_mount,avb
-system_dlkm /system_dlkm erofs ro wait,slotselect,logical,first_stage_mount,avb
-system_dlkm /system_dlkm ext4 ro wait,slotselect,logical,first_stage_mount,avb
+# Dynamic partitions
+/system      erofs /dev/block/mapper/system      flags=display=System;logical;slotselect;backup=1
+/system      ext4  /dev/block/mapper/system      flags=display=System;logical;slotselect;backup=1
+/system_ext  erofs /dev/block/mapper/system_ext  flags=display=System_Ext;logical;slotselect;backup=1
+/system_ext  ext4  /dev/block/mapper/system_ext  flags=display=System_Ext;logical;slotselect;backup=1
+/vendor      erofs /dev/block/mapper/vendor      flags=display=Vendor;logical;slotselect;backup=1
+/vendor      ext4  /dev/block/mapper/vendor      flags=display=Vendor;logical;slotselect;backup=1
+/product     erofs /dev/block/mapper/product     flags=display=Product;logical;slotselect;backup=1
+/product     ext4  /dev/block/mapper/product     flags=display=Product;logical;slotselect;backup=1
+/vendor_dlkm erofs /dev/block/mapper/vendor_dlkm flags=display=Vendor_DLKM;logical;slotselect;backup=1
+/vendor_dlkm ext4  /dev/block/mapper/vendor_dlkm flags=display=Vendor_DLKM;logical;slotselect;backup=1
+/odm_dlkm    erofs /dev/block/mapper/odm_dlkm    flags=display=ODM_DLKM;logical;slotselect;backup=1
+/odm_dlkm    ext4  /dev/block/mapper/odm_dlkm    flags=display=ODM_DLKM;logical;slotselect;backup=1
+/system_dlkm erofs /dev/block/mapper/system_dlkm flags=display=System_DLKM;logical;slotselect;backup=1
+/system_dlkm ext4  /dev/block/mapper/system_dlkm flags=display=System_DLKM;logical;slotselect;backup=1
 
-# Metadata must be mounted before userdata so vold can read the FBE key directory.
-/dev/block/by-name/metadata /metadata ext4 noatime,nosuid,nodev,discard wait,check,first_stage_mount
+# Metadata only; userdata is deliberately left untouched and unmounted.
+/metadata ext4 /dev/block/by-name/metadata flags=display=Metadata;backup=1
 
-# Exact stock FBEv2 settings from vendor/etc/fstab.mt6895:
-# mount option inlinecrypt; AES-256-XTS/AES-256-CTS v2 + inlinecrypt_optimized;
-# key blobs are stored under /metadata/vold/metadata_encryption.
-# No wrappedkey_v0 or metadata_encryption cipher is declared by stock.
-/dev/block/by-name/userdata /data f2fs noatime,nosuid,nodev,discard,noflush_merge,fsync_mode=nobarrier,reserve_root=134217,resgid=1065,inlinecrypt latemount,wait,check,quota,resize,reservedsize=128m,checkpoint=fs,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,fsverity
+# TrustKernel persistence partitions — visible for inspection, not auto-wiped.
+/mnt/vendor/protect_f ext4 /dev/block/by-name/protect1 flags=display=Protect_F;backup=1
+/mnt/vendor/protect_s ext4 /dev/block/by-name/protect2 flags=display=Protect_S;backup=1
+/mnt/vendor/nvdata    ext4 /dev/block/by-name/nvdata   flags=display=NVData;backup=1
+/mnt/vendor/nvcfg     ext4 /dev/block/by-name/nvcfg    flags=display=NVCfg;backup=1
+/mnt/vendor/persist   ext4 /dev/block/by-name/persist  flags=display=Persist;backup=1
 
-# TrustKernel persistent support partitions. Mount only; never format these.
-/dev/block/by-name/protect1 /mnt/vendor/protect_f ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check
-/dev/block/by-name/protect2 /mnt/vendor/protect_s ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check
-/dev/block/by-name/nvdata /mnt/vendor/nvdata ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check
-/dev/block/by-name/nvcfg /mnt/vendor/nvcfg ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check
-/dev/block/by-name/persist /mnt/vendor/persist ext4 noatime,nosuid,nodev,noauto_da_alloc,commit=1,nodelalloc wait,check
+# Removable storage paths copied from the Android 16 stock fstab.
+ /external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;wipeingui;removable
+/usb_otg auto /devices/platform/usb_xhci* flags=display=USB-OTG;storage;removable
+/usb_otg auto /devices/platform/soc/11201000.usb0/11200000.xhci* flags=display=USB-OTG;storage;removable
 
-# Stock removable storage controllers.
-/devices/platform/soc/11240000.mmc* /external_sd auto defaults voldmanaged=sdcard1:auto,encryptable=userdata
-/devices/platform/usb_xhci* /usb_otg vfat defaults voldmanaged=usbotg:auto
-/devices/platform/soc/11201000.usb0/11200000.xhci* /usb_otg vfat defaults voldmanaged=usbotg:auto
-
-# Physical partitions.
-/dev/block/by-name/boot /boot emmc defaults wait,slotselect
-/dev/block/by-name/vendor_boot /vendor_boot emmc defaults wait
-/dev/block/by-name/init_boot /init_boot emmc defaults wait
-/dev/block/by-name/dtbo /dtbo emmc defaults wait
-/dev/block/by-name/vbmeta /vbmeta emmc defaults wait
-/dev/block/by-name/vbmeta_system /vbmeta_system emmc defaults wait,slotselect
-/dev/block/by-name/vbmeta_vendor /vbmeta_vendor emmc defaults wait,slotselect
-/dev/block/by-name/misc /misc emmc defaults defaults
+# Physical partitions. Boot and vbmeta slot-select; vendor_boot/init_boot/dtbo
+# are listed without slotselect to match the stock recovery fstab.
+ /boot emmc /dev/block/by-name/boot flags=display=Boot;slotselect
+/vendor_boot emmc /dev/block/by-name/vendor_boot flags=display=Vendor_Boot
+/init_boot emmc /dev/block/by-name/init_boot flags=display=Init_Boot
+/dtbo emmc /dev/block/by-name/dtbo flags=display=DTBO
+/vbmeta emmc /dev/block/by-name/vbmeta flags=display=VBMeta
+/vbmeta_system emmc /dev/block/by-name/vbmeta_system flags=display=VBMeta_System;slotselect
+/vbmeta_vendor emmc /dev/block/by-name/vbmeta_vendor flags=display=VBMeta_Vendor;slotselect
+/misc emmc /dev/block/by-name/misc flags=display=Misc
+/super emmc /dev/block/by-name/super flags=display=Super
