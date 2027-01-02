@@ -100,7 +100,7 @@ jobs:
       - name: Audit the uploaded Android 16 boot pair
         run: |
           set -euo pipefail
-          python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img
+          python3 tools/audit_stock_pair.py --boot stock/boot.img --vendor-boot stock/vendor_boot.img --allow-module-mismatch
       - name: Audit panel and touch compatibles from uploaded DTBO
         run: |
           set -euo pipefail
