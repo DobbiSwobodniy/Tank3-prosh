@@ -1,23 +1,16 @@
 # TWRP recovery fstab — Unihertz Tank 3 Pro / TANK3 / MT6895 / Android 16.
 # TWRP format: <mount point> <fs type> <block device> <flags>
-# Dynamic partitions are A/B logical partitions in super.
+# Android 16 stock uses EROFS for all logical system/vendor partitions.
 # Data is intentionally NOT declared in this boot-only phase: no FBE attempt.
 
-# Dynamic partitions
+# A/B logical dynamic partitions in super (stock EROFS).
 /system      erofs /dev/block/mapper/system      flags=display=System;logical;slotselect;backup=1
-/system      ext4  /dev/block/mapper/system      flags=display=System;logical;slotselect;backup=1
 /system_ext  erofs /dev/block/mapper/system_ext  flags=display=System_Ext;logical;slotselect;backup=1
-/system_ext  ext4  /dev/block/mapper/system_ext  flags=display=System_Ext;logical;slotselect;backup=1
 /vendor      erofs /dev/block/mapper/vendor      flags=display=Vendor;logical;slotselect;backup=1
-/vendor      ext4  /dev/block/mapper/vendor      flags=display=Vendor;logical;slotselect;backup=1
 /product     erofs /dev/block/mapper/product     flags=display=Product;logical;slotselect;backup=1
-/product     ext4  /dev/block/mapper/product     flags=display=Product;logical;slotselect;backup=1
 /vendor_dlkm erofs /dev/block/mapper/vendor_dlkm flags=display=Vendor_DLKM;logical;slotselect;backup=1
-/vendor_dlkm ext4  /dev/block/mapper/vendor_dlkm flags=display=Vendor_DLKM;logical;slotselect;backup=1
 /odm_dlkm    erofs /dev/block/mapper/odm_dlkm    flags=display=ODM_DLKM;logical;slotselect;backup=1
-/odm_dlkm    ext4  /dev/block/mapper/odm_dlkm    flags=display=ODM_DLKM;logical;slotselect;backup=1
 /system_dlkm erofs /dev/block/mapper/system_dlkm flags=display=System_DLKM;logical;slotselect;backup=1
-/system_dlkm ext4  /dev/block/mapper/system_dlkm flags=display=System_DLKM;logical;slotselect;backup=1
 
 # Metadata only; userdata is deliberately left untouched and unmounted.
 /metadata ext4 /dev/block/by-name/metadata flags=display=Metadata;backup=1
@@ -30,13 +23,13 @@
 /mnt/vendor/persist   ext4 /dev/block/by-name/persist  flags=display=Persist;backup=1
 
 # Removable storage paths copied from the Android 16 stock fstab.
- /external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;wipeingui;removable
+/external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;wipeingui;removable
 /usb_otg auto /devices/platform/usb_xhci* flags=display=USB-OTG;storage;removable
 /usb_otg auto /devices/platform/soc/11201000.usb0/11200000.xhci* flags=display=USB-OTG;storage;removable
 
 # Physical partitions. Boot and vbmeta slot-select; vendor_boot/init_boot/dtbo
 # are listed without slotselect to match the stock recovery fstab.
- /boot emmc /dev/block/by-name/boot flags=display=Boot;slotselect
+/boot emmc /dev/block/by-name/boot flags=display=Boot;slotselect
 /vendor_boot emmc /dev/block/by-name/vendor_boot flags=display=Vendor_Boot
 /init_boot emmc /dev/block/by-name/init_boot flags=display=Init_Boot
 /dtbo emmc /dev/block/by-name/dtbo flags=display=DTBO
