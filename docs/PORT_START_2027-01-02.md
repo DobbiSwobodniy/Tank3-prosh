@@ -35,7 +35,7 @@ The boot.img in the previously supplied local archive has SHA-256 `18afbcbe...`,
 The manual workflow now downloads both boot images from the same `V16.0.0_vendor` release, verifies their published SHA-256 values, and checks that the boot kernel release exactly matches the PLATFORM module vermagic before allowing a future build. This gate is important because the recovery needs MTK display and touch modules.
 
 ## Current status
-This is device-tree porting work, not a claim that a bootable image exists. No compilation was started for the boot-only changes. The previous CI run #67 is cancelled.
+This is device-tree porting work, not a claim that a bootable image exists. No TWRP compilation was performed. Previously queued runs #67–#71 are cancelled; the superseding run #72 had its job skipped (no build). The workflow is now manual-only.
 
 ## Required physical validation
 - Recovery starts and reaches the UI without hanging or a black screen.
