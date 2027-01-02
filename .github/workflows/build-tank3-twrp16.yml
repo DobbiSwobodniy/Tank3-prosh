@@ -1,16 +1,9 @@
 # Rebuild after linkerconfig recovery staging fix in device tree.
 name: Build TWRP 16 — Tank 3 Pro
 on:
+  # Manual only: device-tree porting commits must not start a build.
+  # Run workflow_dispatch only after the boot-test port is reviewed.
   workflow_dispatch:
-  push:
-    branches: [twrp-android16-port, twrp-3.7.1-android16-port]
-    paths:
-      - 'device/oblue/TANK3/**'
-      - 'tools/graft_vendor_boot.py'
-      - 'tools/patch_recovery_init_cpio.py'
-      - 'tools/audit_stock_pair.py'
-      - 'tools/patch_tank3_trustkernel.py'
-      - '.github/workflows/build-tank3-twrp16.yml'
 permissions:
   contents: read
 concurrency:
