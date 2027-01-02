@@ -159,7 +159,7 @@ jobs:
       - name: Patch recovery init CPIO (Android 16)
         run: |
           set -euo pipefail
-          python3 tools/patch_recovery_init_cpio.py --built twrp/out/target/product/TANK3/vendor_boot.img --unpack-tool twrp/system/tools/mkbootimg/unpack_bootimg.py --work out/recovery-init-patch --mkbootimg twrp/out/host/linux-x86/bin/mkbootimg
+          python3 tools/patch_recovery_init_cpio.py --built twrp/out/target/product/TANK3/vendor_boot.img --stock stock/vendor_boot.img --unpack-tool twrp/system/tools/mkbootimg/unpack_bootimg.py --work out/recovery-init-patch --mkbootimg twrp/out/host/linux-x86/bin/mkbootimg
           test -s out/recovery-init-patch/vendor_boot.patched.img
       - name: Graft and validate recovery fragment
         run: |
