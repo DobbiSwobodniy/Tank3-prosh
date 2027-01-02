@@ -88,6 +88,10 @@ jobs:
           curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
           chmod +x "$HOME/bin/repo"
           echo "$HOME/bin" >> "$GITHUB_PATH"
+      - name: Syntax-check porting and audit scripts
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/*.py
       - name: Extract the separately uploaded firmware ZIPs
         run: |
           set -euo pipefail
