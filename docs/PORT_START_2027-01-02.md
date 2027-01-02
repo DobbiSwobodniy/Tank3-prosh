@@ -24,14 +24,15 @@ Working branch: `twrp-3.7.1-android16-port`
 - Added the A/B logical EROFS partitions from the Android 16 stock layout.
 - Removed the userdata entry from the boot-test fstab so recovery cannot attempt FBE decryption.
 - Disabled TWRP crypto/FBE build switches for this first boot-only phase.
-- Removed forced vendor-module loading and excluded TrustKernel/KeyMint init services from the first-boot ramdisk.
+- Removed the TrustKernel/KeyMint init import and build-time TrustKernel patch from the initial image.
+- Enabled loading the untouched stock PLATFORM module set for MTK display, panel and touch drivers; removed the manually hard-coded TrustKernel module list.
 - Kept the stock boot kernel and vendor_boot v4 graft strategy unchanged.
-- Made GitHub Actions manual-only while device-tree porting is underway; no new build is triggered by source edits.
+- Made GitHub Actions manual-only while device-tree porting is underway; source edits do not trigger compilation.
 
 ## Stock boot-pair audit
 The boot.img in the previously supplied local archive has SHA-256 `18afbcbe...`, while the Android 16 `V16.0.0_vendor` release publishes a different `boot.img` with SHA-256 `6523e513...`. Comparing the archived boot image with the release vendor_boot produced different kernel/module build IDs. This was a mixed-input audit, not proof that the release's own boot/vendor_boot pair is incompatible.
 
-The manual workflow now downloads both boot images from the same `V16.0.0_vendor` release, verifies their published SHA-256 values, and audits the actual pair before any future build.
+The manual workflow now downloads both boot images from the same `V16.0.0_vendor` release, verifies their published SHA-256 values, and checks that the boot kernel release exactly matches the PLATFORM module vermagic before allowing a future build. This gate is important because the recovery needs MTK display and touch modules.
 
 ## Current status
 This is device-tree porting work, not a claim that a bootable image exists. No compilation was started for the boot-only changes. The previous CI run #67 is cancelled.
