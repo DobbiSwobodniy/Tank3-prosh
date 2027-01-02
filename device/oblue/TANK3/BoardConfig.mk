@@ -111,5 +111,7 @@ BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
 
-# Do not force-load a hand-picked vendor module list during initial bring-up.
-# Stock platform modules remain in the untouched PLATFORM fragment.
+# Load the modules shipped in the untouched stock PLATFORM fragment. These
+# include MTK display, panel and touch drivers. The workflow audits the exact
+# boot/vendor_boot kernel-module ABI pair before a manual build.
+TW_LOAD_VENDOR_BOOT_MODULES := true
