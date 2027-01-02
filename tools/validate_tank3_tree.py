@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static safety checks for the Tank 3 Pro Android 16 TWRP device tree."""
 from pathlib import Path
-import argparse, re, sys
+import argparse, re
 
 def require(ok, message):
     if not ok:
