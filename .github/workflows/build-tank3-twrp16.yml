@@ -115,6 +115,10 @@ jobs:
           test "$(stat -c %s stock/unpacked/dtb)" = 335703
           echo "9cda1f14e2285099852bc8e855a331ec1de04cd7deccdb68824ef07d616a9850  stock/unpacked/dtb" | sha256sum -c -
           cp stock/unpacked/dtb twrp/device/oblue/TANK3/prebuilt/dtb.img
+      - name: Validate Tank3 Android 16 device integration
+        run: |
+          set -euo pipefail
+          python3 tools/validate_tank3_tree.py --device-tree twrp/device/oblue/TANK3
       - name: Build TWRP vendor_boot
         run: |
           set -eo pipefail
