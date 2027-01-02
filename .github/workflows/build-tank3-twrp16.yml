@@ -1,11 +1,17 @@
-# Rebuild after linkerconfig recovery staging fix in device tree.
+# Rebuild and publish the TANK3 Android 16 TWRP port.
 name: Build TWRP 16 — Tank 3 Pro
 on:
-  # Manual only: device-tree porting commits must not start a build.
-  # Run workflow_dispatch only after the boot-test port is reviewed.
+  push:
+    branches:
+      - twrp-3.7.1-android16-port
+    paths:
+      - ".github/workflows/build-tank3-twrp16.yml"
+      - "device/oblue/TANK3/**"
+      - "tools/**"
+      - "docs/PORT_START_2027-01-02.md"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: tank3-twrp16-${{ github.ref }}
   cancel-in-progress: true
@@ -37,7 +43,6 @@ jobs:
             done
           } | tee runner-diagnostics/runner-before-build.txt
           AVAILABLE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
-          ACTIVE_SWAP_KB=$(awk 'NR > 1 {sum += $3} END {print sum+0}' /proc/swaps)
           if [ "$AVAILABLE_KB" -ge 10485760 ]; then
             SWAP_PATH="$RUNNER_TEMP/tank3-extra-swap"
             if [ ! -e "$SWAP_PATH" ] && sudo fallocate -l 8G "$SWAP_PATH"; then
@@ -106,8 +111,6 @@ jobs:
           cd twrp
           repo init -u https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git -b twrp-16.0 --depth=1
           repo sync -c -j2 --force-sync --no-clone-bundle --no-tags --optimized-fetch
-      # FBE/TrustKernel patching is intentionally deferred until the recovery
-      # has passed physical boot, display, touch, ADB and partition checks.
       - name: Install device tree and extract DTB
         run: |
           set -euo pipefail
@@ -133,9 +136,8 @@ jobs:
           echo "GOMAXPROCS=$GOMAXPROCS; JAVA_TOOL_OPTIONS=$JAVA_TOOL_OPTIONS" | tee "$GITHUB_WORKSPACE/build.log"
           mka vendorbootimage -j1 2>&1 | tee -a "$GITHUB_WORKSPACE/build.log"
           test -s out/target/product/TANK3/vendor_boot.img
-      # Preserve the expensive compiled recovery ramdisk before stock grafting.
-      # Packaging-only fixes can reuse this artifact without rebuilding all of TWRP.
-      - uses: actions/upload-artifact@v4
+      - name: Preserve intermediate recovery image
+        uses: actions/upload-artifact@v4
         with:
           name: TANK3-TWRP16-intermediate-vendor_boot
           path: twrp/out/target/product/TANK3/vendor_boot.img
@@ -159,6 +161,16 @@ jobs:
             out/vendor_boot-TANK3-TWRP16.img
             out/SHA256SUMS.txt
           retention-days: 30
+      - name: Publish direct download in GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: twrp16-port-${{ github.run_number }}
+          name: TWRP 3.7.1 Android 16 — Tank 3 Pro build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: true
+          files: |
+            out/vendor_boot-TANK3-TWRP16.img
+            out/SHA256SUMS.txt
       - name: Upload build diagnostics (always)
         if: always()
         uses: actions/upload-artifact@v4
