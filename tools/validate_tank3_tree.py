@@ -38,6 +38,7 @@ def main():
     require('ro.hardware=mt6895' in (root / 'prop.default').read_text(), 'recovery hardware property mismatch')
     require('init.recovery.mt6895.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.mt6895.rc' in device, 'MT6895 recovery init is not staged')
     require('system/core/rootdir/init.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.rc' in device, 'root init entry point is not staged')
+    require('ld.config.recovery.txt:$(TARGET_COPY_OUT_RECOVERY)/root/system/etc/ld.config.txt' in device, 'recovery linker config is not staged at /system/etc/ld.config.txt')
     require((root / 'recovery/root/init.recovery.trustkernel.rc').is_file(), 'TrustKernel init file missing')
     print('PASS: Tank3 Android 16 device-tree static integration checks')
     print('PASS: MT6895 / vendor_boot v4 / stock microSD path / dormant TrustKernel hook')
