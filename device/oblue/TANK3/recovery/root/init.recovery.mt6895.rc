@@ -1,6 +1,5 @@
-import /init.recovery.trustkernel.rc
-
 # Tank 3 Pro MT6895 recovery USB configuration.
+# No TrustKernel/KeyMint import in the first-boot bring-up image.
 # Avoid vendor-only utilities that may be absent from the recovery ramdisk.
 on init
     setprop sys.usb.configfs 1
