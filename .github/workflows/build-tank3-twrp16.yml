@@ -3,7 +3,7 @@ name: Build TWRP 16 — Tank 3 Pro
 on:
   workflow_dispatch:
   push:
-    branches: [twrp-android16-port]
+    branches: [twrp-android16-port, twrp-3.7.1-android16-port]
     paths:
       - 'device/oblue/TANK3/**'
       - 'tools/graft_vendor_boot.py'
