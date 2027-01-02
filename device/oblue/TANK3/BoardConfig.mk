@@ -1,11 +1,10 @@
 # Unihertz / 8849 Tank 3 Pro — TANK3 / MT6895 — Android 16
 DEVICE_PATH := device/oblue/TANK3
 
-# Build-system compatibility for the minimal TWRP manifest.
 ALLOW_MISSING_DEPENDENCIES := true
 BUILD_BROKEN_DUP_RULES := true
 
-# Architecture / platform
+# Platform
 TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_ABI := arm64-v8a
@@ -19,14 +18,15 @@ TARGET_NO_BOOTLOADER := true
 TARGET_NO_KERNEL := true
 TARGET_NO_RECOVERY := true
 
-# Android 16 build identity
+# Android 16
 PLATFORM_VERSION := 16
 PLATFORM_VERSION_LAST_STABLE := $(PLATFORM_VERSION)
 PLATFORM_SECURITY_PATCH := 2026-09-05
 BOOT_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 VENDOR_SECURITY_PATCH := $(PLATFORM_SECURITY_PATCH)
 
-# Stock boot is header v4 with kernel in boot.img; recovery ramdisk is in vendor_boot.
+# Stock layout: kernel stays in boot; recovery ramdisk is the RECOVERY
+# fragment of vendor_boot v4. Do not generate a standalone recovery kernel.
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_PAGE_SIZE := 4096
 BOARD_KERNEL_PAGESIZE := 4096
@@ -55,7 +55,7 @@ BOARD_MKBOOTIMG_ARGS += --dtb $(TARGET_PREBUILT_DTB)
 BOARD_MKBOOTIMG_ARGS += --vendor_cmdline "$(BOARD_VENDOR_CMDLINE)"
 BOARD_MKBOOTIMG_ARGS += --pagesize $(BOARD_PAGE_SIZE) --board ""
 
-# Dynamic partitions / filesystems (from Android 16 scatter and fstab).
+# Dynamic super partition (Android 16 scatter).
 BOARD_SUPER_PARTITION_SIZE := 9663676416
 BOARD_SUPER_PARTITION_GROUPS := main
 BOARD_MAIN_SIZE := 9659482112
@@ -65,7 +65,6 @@ BOARD_SYSTEMIMAGE_PARTITION_TYPE := erofs
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_SYSTEM_EXTIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
-# Required by Android build when vendor/product image support is enabled.
 TARGET_COPY_OUT_VENDOR := vendor
 TARGET_COPY_OUT_PRODUCT := product
 TARGET_COPY_OUT_SYSTEM_EXT := system_ext
@@ -82,16 +81,14 @@ TARGET_USERIMAGES_USE_F2FS := true
 BOARD_USES_METADATA_PARTITION := true
 BOARD_AVB_ENABLE := true
 
-# TWRP recovery configuration.
+# First-boot bring-up only. FBE/KeyMint/TrustKernel decryption is deliberately
+# excluded until the recovery has been boot-tested on the physical device.
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery.fstab
 TARGET_RECOVERY_DEVICE_DIRS += $(DEVICE_PATH)
 TARGET_RECOVERY_PIXEL_FORMAT := BGRA_8888
-TW_INCLUDE_CRYPTO := true
-TW_INCLUDE_CRYPTO_FBE := true
-TW_INCLUDE_FBE_METADATA_DECRYPT := true
-# TWRP 16 uses its in-tree fscrypt metadata-decrypt path; the legacy
-# TW_CRYPTO_USE_SYSTEM_VOLD switch is not consumed by this branch.
-TW_USE_FSCRYPT_POLICY := 2
+TW_INCLUDE_CRYPTO := false
+TW_INCLUDE_CRYPTO_FBE := false
+TW_INCLUDE_FBE_METADATA_DECRYPT := false
 TW_INCLUDE_FASTBOOTD := true
 TW_INCLUDE_LPDUMP := true
 TW_INCLUDE_LPTOOLS := true
@@ -107,11 +104,12 @@ TW_THEME := portrait_hdpi
 TW_FRAMERATE := 60
 TARGET_USES_LOGD := true
 TWRP_INCLUDE_LOGCAT := true
-TW_DEVICE_VERSION := _TANK3-Android16
+TW_DEVICE_VERSION := _TANK3-Android16-BOOT-TEST
 
-# Correct vendor_boot v4 recovery placement (no standalone recovery partition/kernel).
+# Vendor_boot v4: preserve stock PLATFORM fragment, DTB and bootconfig.
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
-TW_LOAD_VENDOR_MODULES := mcDrvModule.ko rpmb.ko ufs-mediatek-dbg.ko ufs-mediatek-mod.ko blocktag.ko mrdump.ko aee_aed.ko irq-dbg.ko rpmb-mtk.ko tkcore.ko tkcore_drv.ko
-TW_LOAD_VENDOR_BOOT_MODULES := true
+
+# Do not force-load a hand-picked vendor module list during initial bring-up.
+# Stock platform modules remain in the untouched PLATFORM fragment.
