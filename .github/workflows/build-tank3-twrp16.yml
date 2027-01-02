@@ -1,8 +1,10 @@
 # Rebuild and publish the TANK3 Android 16 TWRP port.
 name: Build TWRP 3.7.1-16 — Tank 3 Pro
 on:
-  # Manual only: prevent an accidental full Android/TWRP rebuild on every
-  # porting commit. Reuse the verified intermediate/final artifacts instead.
+  # Run the clean-port validation/build only when this dedicated branch changes.
+  push:
+    branches:
+      - twrp-3.7.1-android16-clean-port
   workflow_dispatch:
 permissions:
   contents: write
