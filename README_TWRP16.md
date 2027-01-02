@@ -1,21 +1,32 @@
-# TANK3 Android 16 TWRP build source
+# TANK3 Android 16 — TWRP 3.7.1 source port
 
-This branch imports the user's Library source package v5 into a GitHub device-tree layout.
+Target: Unihertz Tank 3 Pro / TANK_3 / MediaTek MT6895 / Android 16.
+Recovery format: vendor_boot v4 RECOVERY fragment. The stock kernel remains in boot.img.
 
-Target: Unihertz Tank 3 Pro / TANK_3 / MT6895 / Android 16 (BP2A).
-Build target: `twrp_TANK3 bp2a eng`, `vendorbootimage`.
-Recovery location: RECOVERY fragment inside Android vendor_boot v4. Kernel remains in stock boot.img.
+## Build method
 
-## CI
-Open Actions → **Build TWRP 16 — Tank 3 Pro** → Run workflow.
-Expected artifact (if the external TWRP sync/build succeeds): `TANK3-TWRP-Android16-vendor_boot`.
+This port is built from the TWRP 16.0 source manifest:
+`https://github.com/TWRP-Test/platform_manifest_twrp_aosp.git`, branch `twrp-16.0`.
 
-The workflow verifies exact stock boot/vendor_boot SHA-256 values, audits the Android 16 kernel and 214 stock modules, extracts and verifies the 335703-byte DTB, builds TWRP from the TWRP-Test Android 16 manifest, then grafts only the RECOVERY ramdisk fragment into stock vendor_boot and validates that a TWRP executable exists.
+The build must compile the recovery binary and device-specific ramdisk from source using:
+- `device/oblue/TANK3`
+- `twrp_TANK3-bp2a-eng`
+- `mka vendorbootimage`
 
-## Known blockers
-- No verified TWRP recovery binary/ramdisk was present in the Library archives; a real source build is needed.
-- Kernel release and stock module vermagic build identifiers differ; do not rewrite module vermagic or transplant unrelated modules.
-- Metadata-keyed FBE parameters are in the fstab, but decryption is not proven. TrustKernel/KeyMint runtime, TAs and RPMB integration remain required.
-- The resulting image must be tested on-device for boot, display, touch, ADB, mounts and encryption. Never format /data during bring-up.
+No previously generated Actions image or artifact is an input to this port. In particular, do not use or graft any image from a prior Actions run. The workflow's only recovery input is the fresh output of the TWRP source build.
 
-Do not flash an artifact until CI and structural checks pass. Keep original stock boot/vendor_boot backups.
+## Android 16 device integration
+
+- Stock boot/vendor_boot v4 pair is downloaded from the Tank3 Android 16 V16.0.0_vendor release and SHA-256 checked.
+- The workflow audits kernel and PLATFORM module ABI before packaging.
+- The exact stock DTB is extracted and hash-checked before being included in the device build.
+- The final image preserves the stock PLATFORM fragment, DTB and bootconfig, and inserts the freshly compiled TWRP RECOVERY fragment.
+- `/data` encryption/decryption is intentionally not enabled in the initial bring-up. First validate boot, display, touch, ADB, partition discovery and reboot. Never format userdata.
+
+## Build status
+
+Source configuration is prepared. A successful source compilation and a physical boot test are still required before an image can be called working or safe to flash.
+
+## Run
+
+GitHub Actions → **Build TWRP 16 — Tank 3 Pro** → **Run workflow**.
