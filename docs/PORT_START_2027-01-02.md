@@ -19,16 +19,22 @@ Working branch: `twrp-3.7.1-android16-port`
 6. FBE decryption is a later milestone. Do not mount, decrypt, format or modify userdata during initial boot testing.
 7. Do not flash an unverified image.
 
-## Porting changes applied (2027-01-02)
-- Reworked `recovery.fstab` into TWRP recovery-fstab syntax instead of Android fs_mgr syntax.
-- Added the A/B logical dynamic partitions from the stock MT6895 layout.
-- Removed the userdata entry from the boot-test fstab so recovery cannot attempt FBE decryption during bring-up.
+## Porting changes applied
+- Reworked `recovery.fstab` into TWRP recovery-fstab syntax.
+- Added the A/B logical EROFS partitions from the Android 16 stock layout.
+- Removed the userdata entry from the boot-test fstab so recovery cannot attempt FBE decryption.
 - Disabled TWRP crypto/FBE build switches for this first boot-only phase.
-- Removed forced vendor-module loading from BoardConfig; the stock PLATFORM fragment remains untouched in the vendor_boot graft.
-- Kept the stock boot kernel and vendor_boot v4 strategy unchanged.
+- Removed forced vendor-module loading and excluded TrustKernel/KeyMint init services from the first-boot ramdisk.
+- Kept the stock boot kernel and vendor_boot v4 graft strategy unchanged.
+- Made GitHub Actions manual-only while device-tree porting is underway; no new build is triggered by source edits.
+
+## Stock boot-pair audit
+The boot.img in the previously supplied local archive has SHA-256 `18afbcbe...`, while the Android 16 `V16.0.0_vendor` release publishes a different `boot.img` with SHA-256 `6523e513...`. Comparing the archived boot image with the release vendor_boot produced different kernel/module build IDs. This was a mixed-input audit, not proof that the release's own boot/vendor_boot pair is incompatible.
+
+The manual workflow now downloads both boot images from the same `V16.0.0_vendor` release, verifies their published SHA-256 values, and audits the actual pair before any future build.
 
 ## Current status
-This is device-tree porting work, not a claim that a bootable image exists. No new compile was started for these changes. The previous CI run #67 was already started before the boot-only scope was clarified; its status is independent of the edits above.
+This is device-tree porting work, not a claim that a bootable image exists. No compilation was started for the boot-only changes. The previous CI run #67 is cancelled.
 
 ## Required physical validation
 - Recovery starts and reaches the UI without hanging or a black screen.
