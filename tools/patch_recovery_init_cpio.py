@@ -13,6 +13,11 @@ def patch_init(target, all_names):
     # /system/etc/init/hw/init.rc, not an arbitrary root /init.rc.
     text = target.read_text()
     original = text
+    # Force the Tank 3 Pro MT6895 recovery RC import; avoid a late ro.hardware lookup.
+    if "init.recovery.mt6895.rc" not in all_names:
+        raise RuntimeError("Missing init.recovery.mt6895.rc in vendor_boot ramdisk fragments")
+    text = text.replace("import /init.recovery.${ro.hardware}.rc", "import /init.recovery.mt6895.rc")
+    text = text.replace("import /init.recovery.mksh.rc\n", "")
 
     # Do not import an RC file that is not shipped in any vendor_boot ramdisk fragment.
     missing_imports = re.findall(r"^\s*import\s+(/[^\s#]+)", text, re.M)
@@ -142,8 +147,10 @@ def main():
 
         # Assert the changes landed in the init script that Android 16 loads.
         runtime_text = runtime_init.read_text()
-        if "import /init.recovery.${ro.hardware}.rc" not in runtime_text:
-            raise RuntimeError("Runtime init lost the property-expanded MTK hardware import")
+        if "import /init.recovery.mt6895.rc" not in runtime_text:
+            raise RuntimeError("Runtime init is missing explicit MT6895 recovery import")
+        if "import /init.recovery.${ro.hardware}.rc" in runtime_text or "init.recovery.mksh.rc" in runtime_text:
+            raise RuntimeError("Runtime init still contains stale recovery RC imports")
         if "system/bin/linker" not in all_names and re.search(
             r"^\s*symlink\s+/system/bin/linker\s+", runtime_text, re.M
         ):
