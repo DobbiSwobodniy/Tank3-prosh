@@ -106,7 +106,7 @@ TW_THEME := portrait_hdpi
 TW_FRAMERATE := 60
 TARGET_USES_LOGD := true
 TWRP_INCLUDE_LOGCAT := true
-TW_DEVICE_VERSION := _TANK3-Android16-BOOT-TEST
+TW_DEVICE_VERSION := 3.7.1-16-TANK3-Android16
 
 # Vendor_boot v4: build a fresh TWRP RECOVERY fragment. The packaging step
 # preserves the stock PLATFORM fragment, DTB and bootconfig byte-for-byte.
