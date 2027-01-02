@@ -12,18 +12,17 @@
 /odm_dlkm    erofs /dev/block/mapper/odm_dlkm    flags=display=ODM_DLKM;logical;slotselect;backup=1
 /system_dlkm erofs /dev/block/mapper/system_dlkm flags=display=System_DLKM;logical;slotselect;backup=1
 
-# Metadata only; userdata is deliberately left untouched and unmounted.
-/metadata ext4 /dev/block/by-name/metadata flags=display=Metadata;backup=1
-
-# TrustKernel persistence partitions — visible for inspection, not auto-wiped.
-/mnt/vendor/protect_f ext4 /dev/block/by-name/protect1 flags=display=Protect_F;backup=1
-/mnt/vendor/protect_s ext4 /dev/block/by-name/protect2 flags=display=Protect_S;backup=1
-/mnt/vendor/nvdata    ext4 /dev/block/by-name/nvdata   flags=display=NVData;backup=1
-/mnt/vendor/nvcfg     ext4 /dev/block/by-name/nvcfg    flags=display=NVCfg;backup=1
-/mnt/vendor/persist   ext4 /dev/block/by-name/persist  flags=display=Persist;backup=1
+# Metadata and TrustKernel support partitions are visible but not auto-backed-up.
+# Userdata is deliberately left untouched and unmounted.
+/metadata ext4 /dev/block/by-name/metadata flags=display=Metadata
+/mnt/vendor/protect_f ext4 /dev/block/by-name/protect1 flags=display=Protect_F
+/mnt/vendor/protect_s ext4 /dev/block/by-name/protect2 flags=display=Protect_S
+/mnt/vendor/nvdata    ext4 /dev/block/by-name/nvdata   flags=display=NVData
+/mnt/vendor/nvcfg     ext4 /dev/block/by-name/nvcfg    flags=display=NVCfg
+/mnt/vendor/persist   ext4 /dev/block/by-name/persist  flags=display=Persist
 
 # Removable storage paths copied from the Android 16 stock fstab.
-/external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;wipeingui;removable
+/external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;removable
 /usb_otg auto /devices/platform/usb_xhci* flags=display=USB-OTG;storage;removable
 /usb_otg auto /devices/platform/soc/11201000.usb0/11200000.xhci* flags=display=USB-OTG;storage;removable
 
