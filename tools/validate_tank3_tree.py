@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Static safety checks for the Tank 3 Pro Android 16 TWRP device tree."""
+from pathlib import Path
+import argparse, sys
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit('FAIL: ' + message)
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--device-tree', required=True)
+    a = p.parse_args()
+    root = Path(a.device_tree)
+    board = (root / 'BoardConfig.mk').read_text()
+    product = (root / 'AndroidProducts.mk').read_text()
+    device = (root / 'device.mk').read_text()
+    init = (root / 'recovery/root/init.recovery.mt6895.rc').read_text()
+    tk = (root / 'recovery/root/init.recovery.trustkernel.rc').read_text()
+    fstab = (root / 'recovery.fstab').read_text()
+    require('TARGET_BOARD_PLATFORM := mt6895' in board, 'wrong SoC target')
+    require('BOARD_BOOT_HEADER_VERSION := 4' in board, 'vendor_boot header v4 not selected')
+    require('BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 67108864' in board, 'wrong vendor_boot partition size')
+    require('BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true' in board, 'recovery resources are not routed to vendor_boot')
+    require('BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true' in board, 'RECOVERY fragment is not enabled')
+    require('TW_LOAD_VENDOR_BOOT_MODULES' not in board, 'unsupported duplicate vendor module load flag present')
+    require('twrp_TANK3-bp2a-eng' in product, 'lunch target mismatch')
+    require('init.recovery.trustkernel.rc:$(TARGET_COPY_OUT_RECOVERY)/root/init.recovery.trustkernel.rc' in device, 'TrustKernel hook is not staged in recovery ramdisk')
+    require('import /init.recovery.trustkernel.rc' in init, 'TrustKernel hook is not imported')
+    require('disabled' in tk and 'sys.twrp.trustkernel.prepare=1' in tk, 'TrustKernel services must remain explicitly gated')
+    require('migrate_tee_data' not in tk and 'mkfs' not in tk and 'format' not in tk.lower(), 'unsafe TEE migration or format command found')
+    require('/devices/platform/soc/11240000.mmc*' in fstab, 'stock recovery microSD uevent path missing')
+    require('/metadata' in fstab and '/data' not in fstab, 'boot-only fstab must expose metadata but not mount encrypted userdata')
+    require('TW_INCLUDE_CRYPTO := false' in board, 'FBE must remain disabled until KeyMint/TEE validation')
+    require((root / 'recovery/root/init.recovery.trustkernel.rc').is_file(), 'TrustKernel init file missing')
+    print('PASS: Tank3 Android 16 device-tree static integration checks')
+    print('PASS: MT6895 / vendor_boot v4 / stock microSD path / dormant TrustKernel hook')
+    print('INFO: /data FBE is intentionally not enabled by this boot-bring-up tree')
+
+if __name__ == '__main__':
+    main()
