@@ -59,13 +59,13 @@ def main():
     module_releases=set()
     for i in range(count):
         e=vb[table+i*entry:table+(i+1)*entry]; size,off,typ=struct.unpack_from("<III",e,0)
-        name=e[12:44].split(b"\\0",1)[0].decode("ascii","replace")
+        name=e[12:44].split(b"\0",1)[0].decode("ascii","replace")
         if off+size>rds: raise SystemExit("FAIL: fragment out of bounds")
         entries=cpio_entries(lz4_legacy(vb[rd+off:rd+off+size])); names={n for n,_ in entries}
         print(f"{name}: type={typ}, CPIO entries={len(entries)}")
         if typ==1:
             mods=[d for n,d in entries if n.endswith(".ko")]
-            verm=sorted({m.group(1).decode("ascii","replace") for d in mods if (m:=re.search(rb"vermagic=([^\\x00]{1,160})",d))})
+            verm=sorted({m.group(1).decode("ascii","replace") for d in mods if (m:=re.search(rb"vermagic=([^\x00]{1,160})",d))})
             module_releases.update(v.split()[0] for v in verm)
             mod_names=sorted(n for n,_ in entries if n.endswith(".ko"))
             tee_mods=[n for n in mod_names if any(k in n.lower() for k in ("tee","tkcore","rpmb","trust","keymaster"))]
@@ -80,10 +80,10 @@ def main():
                     lines=d.decode("utf-8","replace").splitlines()
                     relevant=[line for line in lines if any(k in line.lower() for k in ("tkcore","rpmb","tee","ufs"))]
                     print(f"  MODULES.DEP TEE/RPMB/UFS lines ({n}):")
-                    print("\\n".join(relevant))
+                    print("\n".join(relevant))
         if typ==2: print("  TWRP executable:",bool(names & {"system/bin/twrp","sbin/twrp","bin/twrp"}))
     if boot is not None:
-        kernel=re.search(rb"Linux version ([^\\x00\\n]{1,180})",boot[4096:])
+        kernel=re.search(rb"Linux version ([^\x00\n]{1,180})",boot[4096:])
         if not kernel: raise SystemExit("FAIL: cannot identify Linux kernel release in boot.img")
         kernel_text=kernel.group(1).decode("ascii","replace")
         kernel_release=kernel_text.split()[0]
