@@ -9,7 +9,9 @@ TARGET_ARCH := arm64
 TARGET_ARCH_VARIANT := armv8-a
 TARGET_CPU_ABI := arm64-v8a
 TARGET_CPU_VARIANT := generic
-TARGET_CPU_VARIANT_RUNTIME := cortex-a55
+# MT6895 combines Cortex-A78 performance cores and Cortex-A55 efficiency cores.
+# Keep recovery generic; do not compile the whole recovery for A55 only.
+TARGET_CPU_VARIANT_RUNTIME := generic
 TARGET_USES_64_BIT_BINDER := true
 BOARD_USES_MTK_HARDWARE := true
 TARGET_BOARD_PLATFORM := mt6895
@@ -106,12 +108,13 @@ TARGET_USES_LOGD := true
 TWRP_INCLUDE_LOGCAT := true
 TW_DEVICE_VERSION := _TANK3-Android16-BOOT-TEST
 
-# Vendor_boot v4: preserve stock PLATFORM fragment, DTB and bootconfig.
+# Vendor_boot v4: build a fresh TWRP RECOVERY fragment. The packaging step
+# preserves the stock PLATFORM fragment, DTB and bootconfig byte-for-byte.
 BOARD_USES_GENERIC_KERNEL_IMAGE := true
 BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true
 BOARD_INCLUDE_RECOVERY_RAMDISK_IN_VENDOR_BOOT := true
 
-# Load the modules shipped in the untouched stock PLATFORM fragment. These
-# include MTK display, panel and touch drivers. The workflow audits the exact
-# boot/vendor_boot kernel-module ABI pair before a manual build.
-TW_LOAD_VENDOR_BOOT_MODULES := true
+# Do not copy/load stock PLATFORM .ko files from the recovery tree.
+# The complete stock PLATFORM fragment (including modules.load/modules.dep)
+# is retained from the matching Android 16 vendor_boot image by graft_vendor_boot.py.
+# Kernel/module ABI is validated against the paired stock boot.img before packaging.
