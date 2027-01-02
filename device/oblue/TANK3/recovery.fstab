@@ -1,7 +1,8 @@
 # TWRP recovery fstab — Unihertz Tank 3 Pro / TANK3 / MT6895 / Android 16.
 # TWRP format: <mount point> <fs type> <block device> <flags>
 # Android 16 stock uses EROFS for all logical system/vendor partitions.
-# Data is intentionally NOT declared in this boot-only phase: no FBE attempt.
+# Data remains excluded from the initial boot-port milestone; FBE is a separate
+# TrustKernel/KeyMint integration task and must not be approximated with fstab flags.
 
 # A/B logical dynamic partitions in super (stock EROFS).
 /system      erofs /dev/block/mapper/system      flags=display=System;logical;slotselect;backup=1
@@ -17,12 +18,14 @@
 /metadata ext4 /dev/block/by-name/metadata flags=display=Metadata
 /mnt/vendor/protect_f ext4 /dev/block/by-name/protect1 flags=display=Protect_F
 /mnt/vendor/protect_s ext4 /dev/block/by-name/protect2 flags=display=Protect_S
-/mnt/vendor/nvdata    ext4 /dev/block/by-name/nvdata   flags=display=NVData
-/mnt/vendor/nvcfg     ext4 /dev/block/by-name/nvcfg    flags=display=NVCfg
-/mnt/vendor/persist   ext4 /dev/block/by-name/persist  flags=display=Persist
+/mnt/vendor/nvdata ext4 /dev/block/by-name/nvdata flags=display=NVData
+/mnt/vendor/nvcfg ext4 /dev/block/by-name/nvcfg flags=display=NVCfg
+/mnt/vendor/persist ext4 /dev/block/by-name/persist flags=display=Persist
 
-# Removable storage paths copied from the Android 16 stock fstab.
-/external_sd auto /devices/platform/externdevice* flags=display=MicroSD;storage;removable
+# Removable storage: use the path from the STOCK RECOVERY fstab.
+# The vendor first-stage fstab uses a different externdevice* glob; it is not
+# the path advertised by recovery uevents on this device.
+/external_sd auto /devices/platform/soc/11240000.mmc* flags=display=MicroSD;storage;removable
 /usb_otg auto /devices/platform/usb_xhci* flags=display=USB-OTG;storage;removable
 /usb_otg auto /devices/platform/soc/11201000.usb0/11200000.xhci* flags=display=USB-OTG;storage;removable
 
